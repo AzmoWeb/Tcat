@@ -248,6 +248,24 @@ export function logo(size = 30) {
 }
 
 // ---------- Horaires ----------
+/** Barre de titre pleine avec onglets soulignés (écrans principaux). */
+export function appBar(title, tabs = null, active = null) {
+  return `<header class="appbar"><h1>${esc(title)}</h1>${tabs ? `<nav class="appbar-tabs">${tabs.map(([k, label, href]) => `<a href="${href}" class="${k === active ? 'on' : ''}" ${k === active ? 'aria-current="page"' : ''}>${esc(label)}</a>`).join('')}</nav>` : ''}</header>`;
+}
+
+/** Carte de ligne : pastille ronde, nom, directions, signal de perturbation sur la pastille. */
+function lineCard(r) {
+  const net = S.net;
+  const alerts = S.rt.forRoute(r.id);
+  const hs = [...new Set((net.directions.get(r.i) || []).map((d) => d.headsign))].filter((h) => h.toLowerCase() !== r.badge.toLowerCase());
+  const works = alerts.some((d) => d.category === 'works' || d.category === 'detour');
+  return `<a class="line-card" href="#/ligne/${encodeURIComponent(r.id)}" data-testid="line-${esc(r.badge)}">
+    <span class="badge-wrap">${badge(r, 'round')}${alerts.length ? `<i class="badge-flag ${works ? 'works' : ''}" aria-label="Perturbation">${works ? cone() : '!'}</i>` : ''}</span>
+    <span class="grow"><strong>${esc(r.name)}</strong><span class="muted small">${hs.length ? `Vers ${hs.map(esc).join(' ou ')}` : 'TCAT'}</span></span>
+  </a>`;
+}
+const cone = () => '<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.5 3h5l1.3 5H8.2zM7.7 10h8.6l1.1 4.5H6.6zM6 16.5h12l1 3.5H5zM3 21h18v2H3z"/></svg>';
+
 export function schedulesView(params) {
   const mode = params.get('mode') || 'lignes';
   const q = params.get('q') || '';
@@ -256,30 +274,31 @@ export function schedulesView(params) {
   if (mode === 'lignes') {
     const nq = normalize(q).trim();
     const routes = net.sortedRoutes.filter((r) => !nq || normalize(r.badge).startsWith(nq) || normalize(r.long).includes(nq));
-    const row = (r) => {
-      const n = S.rt.forRoute(r.id).length;
-      return `<a class="list-row" href="#/ligne/${encodeURIComponent(r.id)}" data-testid="line-${esc(r.badge)}">${badge(r)}<span class="grow"><strong>${esc(r.name)}</strong>${n ? `<span class="late small">${icon('alert', 14)} ${n} perturbation${n > 1 ? 's' : ''}</span>` : ''}</span>${chevron}</a>`;
-    };
     body = routes.length ? lineGroups(routes).map(([title, list]) => `
-      <div class="section-title"><h2>${title}</h2><span class="muted small">${list.length}</span></div>
-      ${nq ? `<div class="card list">${list.map(row).join('')}</div>`
-        : `<div class="line-grid">${list.map((r) => `<a class="line-tile" href="#/ligne/${encodeURIComponent(r.id)}" data-testid="line-${esc(r.badge)}">${badge(r)}<span class="clamp2">${esc(r.name)}</span>${S.rt.forRoute(r.id).length ? `<i class="dot-alert" aria-label="Perturbation"></i>` : ''}</a>`).join('')}</div>`}`).join('') : notice('Aucune ligne ne correspond.', 'search');
+      ${nq ? '' : `<p class="group-title">${title}</p>`}
+      <div class="cards">${list.map(lineCard).join('')}</div>`).join('') : notice('Aucune ligne ne correspond.', 'search');
+  } else if (mode === 'favoris') {
+    const lines = fav.lines().map((id) => net.routeById.get(id)).filter(Boolean);
+    const stops = fav.stops().map((id) => net.placeById.get(id)).filter(Boolean);
+    body = !lines.length && !stops.length ? `<div class="empty">${icon('star', 40)}<h3>Aucun favori</h3><p>Touchez l'étoile d'une ligne ou d'un arrêt pour le retrouver ici.</p></div>`
+      : `${lines.length ? `<p class="group-title">Lignes</p><div class="cards">${lines.map(lineCard).join('')}</div>` : ''}
+         ${stops.length ? `<p class="group-title">Arrêts</p><div class="cards">${stops.map(stopCard).join('')}</div>` : ''}`;
   } else {
-    const places = q ? net.searchPlaces(q) : [];
-    body = !q ? notice("Saisissez le nom d'un arrêt.", 'search') : places.length ? `<div class="card list">${places.map((p) => `
-      <a class="list-row" href="#/arret/${encodeURIComponent(p.id)}"><span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 8).map((r) => badge(r, 'sm')).join('')}</span></span>${chevron}</a>`).join('')}</div>`
-      : notice('Aucun arrêt trouvé.', 'search');
+    const places = q ? net.searchPlaces(q) : (S.position ? net.nearest(S.position.lat, S.position.lon, 8).map((x) => x.place) : []);
+    body = places.length ? `${!q ? '<p class="group-title">À proximité</p>' : ''}<div class="cards">${places.map(stopCard).join('')}</div>`
+      : notice(q ? 'Aucun arrêt trouvé.' : "Saisissez le nom d'un arrêt.", 'search');
   }
+  const tabs = [['favoris', 'Favoris', '#/horaires?mode=favoris'], ['lignes', 'Lignes', '#/horaires?mode=lignes'], ['arrets', 'Arrêts', '#/horaires?mode=arrets']];
   return `
-  <div class="page">
-    ${header('Horaires', { back: false })}
-    <div class="segmented">
-      <a href="#/horaires?mode=lignes" class="${mode === 'lignes' ? 'on' : ''}">Lignes</a>
-      <a href="#/horaires?mode=arrets" class="${mode === 'arrets' ? 'on' : ''}">Arrêts</a>
-    </div>
-    <label class="field">${icon('search', 18)}<input type="search" id="sched-q" value="${esc(q)}" placeholder="${mode === 'lignes' ? 'Numéro ou nom de ligne' : "Nom de l'arrêt"}" autocomplete="off"></label>
+  <div class="page has-appbar">
+    ${appBar('Horaires', tabs, mode)}
+    ${mode === 'favoris' ? '' : `<div class="search-strip"><label class="field">${icon('search', 18)}<input type="search" id="sched-q" value="${esc(q)}" placeholder="Rechercher" aria-label="${mode === 'lignes' ? 'Rechercher une ligne' : 'Rechercher un arrêt'}" autocomplete="off"></label></div>`}
     <div id="sched-results">${body}</div>
   </div>`;
+}
+
+function stopCard(p) {
+  return `<a class="line-card" href="#/arret/${encodeURIComponent(p.id)}"><span class="stop-ic">${icon('pin', 20)}</span><span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 10).map((r) => badge(r, 'sm')).join('')}</span></span></a>`;
 }
 
 export function mountSchedules(params, rerender) {
@@ -605,11 +624,11 @@ export function favoritesView() {
   const net = S.net;
   const lines = fav.lines(), stops = fav.stops(), trips = fav.trips();
   if (!lines.length && !stops.length && !trips.length) {
-    return `<div class="page">${header('Favoris', { back: false })}<div class="empty">${icon('star', 44)}<h3>Aucun favori</h3><p class="muted">Touchez l'étoile sur une ligne ou un arrêt, ou enregistrez un trajet depuis l'onglet Trajets.</p><a class="btn" href="#/horaires">Parcourir les lignes</a></div></div>`;
+    return `<div class="page has-appbar">${appBar('Favoris')}<div class="empty">${icon('star', 44)}<h3>Aucun favori</h3><p class="muted">Touchez l'étoile sur une ligne ou un arrêt, ou enregistrez un trajet depuis l'onglet Trajets.</p><a class="btn" href="#/horaires">Parcourir les lignes</a></div></div>`;
   }
   return `
-  <div class="page">
-    ${header('Favoris', { back: false })}
+  <div class="page has-appbar">
+    ${appBar('Favoris')}
     ${trips.length ? `${sectionTitle('Trajets habituels')}<div class="card list">${trips.map((t, i) => `
       <div class="list-row"><a class="grow row-link" href="#/trajets?favori=${i}"><span class="tile-ic gold sm">${icon('route', 18)}</span><span class="grow"><strong>${esc(t.label)}</strong><span class="muted small">${esc(t.from.name)} → ${esc(t.to.name)}</span></span></a>
       <button class="icon-btn" data-action="del-trip" data-i="${i}" aria-label="Supprimer">${icon('trash', 18)}</button></div>`).join('')}</div>` : ''}
@@ -650,8 +669,8 @@ export function journeyView() {
   const w = j.when || new Date();
   const local = `${w.getFullYear()}-${pad(w.getMonth() + 1)}-${pad(w.getDate())}T${pad(w.getHours())}:${pad(w.getMinutes())}`;
   return `
-  <div class="page">
-    ${header('Trajets', { back: false })}
+  <div class="page has-appbar">
+    ${appBar('Trajets')}
     <div class="card endpoints">
       <div class="grow">${ep('from', 'Départ', 'locate')}<hr>${ep('to', 'Arrivée', 'pin')}</div>
       <button class="icon-btn round" data-action="swap" aria-label="Inverser départ et arrivée">${icon('swap', 20)}</button>
