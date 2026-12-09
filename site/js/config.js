@@ -21,11 +21,11 @@ export const CONFIG = {
   // Recherche d'adresses : API publique de géocodage de l'IGN (Géoplateforme, gratuite, sans clé).
   geocoder: 'https://data.geopf.fr/geocodage/search',
 
-  // Fonds de carte (CARTO, données OpenStreetMap).
+  // Fond de carte : Plan IGN (Géoplateforme, service public gratuit, sans clé).
   tiles: {
-    light: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}',
+    attribution: '&copy; <a href="https://www.ign.fr/">IGN</a> Plan IGN',
+    maxZoom: 19,
   },
 
   links: {

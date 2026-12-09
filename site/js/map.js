@@ -1,4 +1,4 @@
-// Carte interactive du réseau (Leaflet + fonds CARTO / OpenStreetMap).
+// Carte interactive du réseau (Leaflet + Plan IGN).
 /* global L */
 import { CONFIG } from './config.js';
 import { S, badge, groupDepartures, lineGroups, fav, accessLine } from './views.js';
@@ -11,8 +11,8 @@ const isDark = () => document.documentElement.dataset.theme === 'dark'
   || (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 
 function baseLayer() {
-  return L.tileLayer(isDark() ? CONFIG.tiles.dark : CONFIG.tiles.light, {
-    attribution: CONFIG.tiles.attribution, subdomains: 'abcd', maxZoom: 19, detectRetina: true,
+  return L.tileLayer(CONFIG.tiles.url, {
+    attribution: CONFIG.tiles.attribution, maxZoom: CONFIG.tiles.maxZoom, maxNativeZoom: 19, tileSize: 256, className: 'basemap',
   });
 }
 

@@ -449,3 +449,8 @@ input.check:checked::after { content: ""; width: 6px; height: 11px; border: soli
 .toast { position: fixed; z-index: 3000; left: 50%; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 14px); transform: translate(-50%, 12px); opacity: 0;
   background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-weight: 650; font-size: 14.5px; transition: opacity .2s, transform .2s; max-width: 90vw; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Fond IGN neutralisé : les couleurs des lignes ressortent */
+.leaflet-tile.basemap, .basemap { filter: grayscale(1) contrast(.92) brightness(1.06); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .basemap { filter: grayscale(1) invert(1) contrast(.85) brightness(.9); } }
+:root[data-theme="dark"] .basemap { filter: grayscale(1) invert(1) contrast(.85) brightness(.9); }

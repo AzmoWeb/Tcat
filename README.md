@@ -37,7 +37,7 @@ site/                 Le site publié
   js/data.js          Horaires théoriques (GTFS converti)
   js/rt.js            Temps réel GTFS-RT (décodage dans le navigateur)
   js/planner.js       Calcul d'itinéraires (Connection Scan)
-  js/map.js           Carte (Leaflet, fonds CARTO / OpenStreetMap)
+  js/map.js           Carte (Leaflet, fond Plan IGN)
   fares.json          Tarifs officiels relevés sur tcat.fr (à revérifier avant chaque diffusion)
   sw.js, manifest     Installation et hors-ligne
 scripts/build_data.py Conversion du GTFS officiel en JSON
@@ -52,7 +52,7 @@ Tester sur ordinateur : `python3 tests/make_test_gtfs.py /tmp/t.zip && mkdir -p 
 
 - Horaires, arrêts, tracés, temps réel : jeu « Réseau urbain TCAT », transport.data.gouv.fr — licence **ODbL** (mentions affichées dans l'app).
 - Tarifs : https://tcat.fr/titres-et-tarifs/la-gamme-tarifaire/
-- Adresses : Géoplateforme IGN (gratuite, sans clé). Carte : © OpenStreetMap, © CARTO.
+- Adresses : Géoplateforme IGN (gratuite, sans clé). Carte : Plan IGN (Géoplateforme, gratuit, sans clé).
 - Application **indépendante**, non éditée par TCAT ; le logo est une création originale. Pour une diffusion large sous le nom « TCAT », demandez l'accord de TCAT / Troyes Champagne Métropole.
 
 ## Limites de la version web

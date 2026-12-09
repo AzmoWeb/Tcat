@@ -752,7 +752,7 @@ export function aboutView() {
       <p>• Horaires théoriques, arrêts, lignes et tracés : jeu de données GTFS « Réseau urbain TCAT » publié sur transport.data.gouv.fr.</p>
       <p>• Temps réel (positions, retards) et alertes : flux GTFS-RT officiels du même jeu de données.</p>
       <p>• Tarifs : grille officielle publiée sur tcat.fr.</p>
-      <p>• Fonds de carte : © OpenStreetMap, © CARTO. Recherche d'adresses : Géoplateforme IGN.</p>
+      <p>• Fond de carte : Plan IGN (Géoplateforme). Recherche d'adresses : Géoplateforme IGN.</p>
       <p class="muted small">Données sous licence Open Database License (ODbL) — © TCAT / Troyes Champagne Métropole et contributeurs.</p>
     </div>
     <div class="card list">
@@ -773,7 +773,7 @@ export function privacyView() {
     ${g('Localisation', "Votre position est utilisée uniquement dans votre navigateur pour afficher les arrêts proches et calculer des itinéraires. Elle n'est jamais envoyée à un serveur.")}
     ${g('Recherche d\'adresse', "Le texte saisi est transmis au service public de géocodage de l'IGN (Géoplateforme) pour trouver l'adresse.")}
     ${g('Favoris', 'Vos favoris sont enregistrés uniquement dans le stockage local de votre navigateur.')}
-    ${g('Connexions', "L'application télécharge des données publiques (horaires, flux temps réel, fonds de carte CARTO/OpenStreetMap). Ces services peuvent journaliser techniquement les requêtes (adresse IP) selon leurs propres politiques.")}
+    ${g('Connexions', "L'application télécharge des données publiques (horaires, flux temps réel, fond de carte Plan IGN). Ces services peuvent journaliser techniquement les requêtes (adresse IP) selon leurs propres politiques.")}
   </div>`;
 }
 
