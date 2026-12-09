@@ -1,0 +1,17 @@
+{
+  "name": "TCAT — Bus de Troyes",
+  "short_name": "TCAT",
+  "description": "Horaires, prochains passages, carte, itinéraires, perturbations et tarifs du réseau TCAT.",
+  "lang": "fr",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F1EC",
+  "theme_color": "#0E1A2B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

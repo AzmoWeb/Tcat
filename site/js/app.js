@@ -1,0 +1,286 @@
+// Point d'entrée : chargement des données, routeur, actions.
+import { CONFIG } from './config.js';
+import { loadNetwork } from './data.js';
+import { Realtime } from './rt.js';
+import { Planner } from './planner.js';
+import { esc, icon, store, distance, dayKey } from './util.js';
+import * as V from './views.js';
+import { mapView, mountMap, mountJourneyMap, showMe } from './map.js';
+
+const { S, fav } = V;
+const view = document.getElementById('view');
+let cleanup = null;
+
+// ---------- Thème ----------
+function applyTheme() {
+  const t = store.get('theme', 'auto');
+  if (t === 'auto') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = t;
+  const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0A0D12' : '#F4F1EC');
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+// ---------- Routeur ----------
+const TABS = { '': 'home', horaires: 'schedules', ligne: 'schedules', arret: 'schedules', carte: 'map', trajets: 'journey', itineraire: 'journey', favoris: 'favorites' };
+
+function parse() {
+  const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
+  const parts = path.split('/').map(decodeURIComponent);
+  return { parts, params: new URLSearchParams(query) };
+}
+
+function render({ keepScroll = false } = {}) {
+  if (!S.net) return;
+  const { parts, params } = parse();
+  const y = window.scrollY;
+  cleanup?.();
+  cleanup = null;
+  const [p0, p1] = parts;
+  let html, mount = null;
+  switch (p0) {
+    case '': html = V.homeView(); break;
+    case 'horaires': html = V.schedulesView(params); mount = () => V.mountSchedules(params); break;
+    case 'ligne': html = V.lineView(p1, params); break;
+    case 'arret': html = V.stopView(p1, params); mount = () => V.mountStop(params); break;
+    case 'carte': html = mapView(); mount = () => { cleanup = mountMap(params); }; break;
+    case 'trajets': prepareJourney(params); html = V.journeyView(); mount = mountJourney; break;
+    case 'itineraire': html = V.journeyDetailView(p1); mount = () => { cleanup = mountJourneyMap(p1); }; break;
+    case 'favoris': html = V.favoritesView(); break;
+    case 'perturbations': html = V.disruptionsView(params); break;
+    case 'perturbation': html = V.disruptionView(p1); break;
+    case 'tarifs': html = V.faresView(); break;
+    case 'comparateur': html = V.comparatorView(params); mount = V.mountComparator; break;
+    case 'parametres': html = V.settingsView(); break;
+    case 'a-propos': html = V.aboutView(); break;
+    case 'confidentialite': html = V.privacyView(); break;
+    default: html = V.missing();
+  }
+  view.innerHTML = html;
+  document.body.classList.toggle('is-map', p0 === 'carte');
+  const tab = TABS[p0] || null;
+  document.querySelectorAll('.tabbar a').forEach((a) => a.classList.toggle('on', a.dataset.tab === tab));
+  mount?.();
+  window.scrollTo(0, keepScroll ? y : 0);
+}
+
+window.addEventListener('hashchange', () => render());
+
+// Rafraîchissement des écrans « en direct » (sans perdre la position de défilement).
+function refreshLive() {
+  const { parts, params } = parse();
+  if (parts[0] === 'arret' && (params.get('vue') || 'passages') === 'passages') {
+    const place = S.net.placeById.get(parts[1]);
+    const box = document.getElementById('live-deps');
+    if (place && box) box.innerHTML = V.stopDepartures(place, params.get('ligne') ? S.net.routeById.get(params.get('ligne')) : null);
+  } else if (['', 'perturbations', 'favoris', 'perturbation'].includes(parts[0]) && !document.querySelector('input:focus')) {
+    render({ keepScroll: true });
+  }
+}
+setInterval(() => { if (document.visibilityState === 'visible' && S.net) refreshLive(); }, 20000);
+
+// ---------- Géolocalisation ----------
+function locate(onDone) {
+  if (!navigator.geolocation) { S.geoError = 'unsupported'; return; }
+  navigator.geolocation.watchPosition((pos) => {
+    const first = !S.position;
+    S.position = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    S.geoError = null;
+    if (first) { onDone?.(); if (parse().parts[0] === '' || parse().parts[0] === 'parametres') render({ keepScroll: true }); }
+  }, (err) => {
+    S.geoError = err.code === 1 ? 'denied' : 'error';
+    render({ keepScroll: true });
+  }, { enableHighAccuracy: true, maximumAge: 30000, timeout: 20000 });
+}
+if (store.get('geoGranted', false)) locate();
+
+// ---------- Trajets ----------
+function prepareJourney(params) {
+  const j = S.journey;
+  if (params.get('vers')) {
+    const p = S.net.placeById.get(params.get('vers'));
+    if (p) { j.to = { name: p.name, lat: p.lat, lon: p.lon }; j.results = null; }
+    if (!j.from && S.position) j.from = { name: 'Ma position', ...S.position };
+    history.replaceState(null, '', '#/trajets');
+    if (j.from && j.to) setTimeout(searchJourney, 0);
+  }
+  if (params.get('favori') != null) {
+    const t = fav.trips()[+params.get('favori')];
+    if (t) { j.from = t.from; j.to = t.to; j.mode = 'now'; j.results = null; setTimeout(searchJourney, 0); }
+    history.replaceState(null, '', '#/trajets');
+  }
+  if (params.get('focus') === 'to') {
+    history.replaceState(null, '', '#/trajets');
+    if (!j.from && S.position) j.from = { name: 'Ma position', ...S.position };
+    setTimeout(() => openPicker('to'), 50);
+  }
+}
+
+function mountJourney() {
+  const input = document.getElementById('j-when');
+  input?.addEventListener('change', () => { S.journey.when = input.value ? new Date(input.value) : new Date(); });
+}
+
+async function searchJourney() {
+  const j = S.journey;
+  if (!j.from || !j.to) return;
+  if (!S.planner) { j.error = "Le calculateur prépare les données du réseau. Réessayez dans un instant."; render(); return; }
+  const when = j.mode === 'now' ? new Date() : (j.when || new Date());
+  const day = dayKey(when);
+  const v = S.net.validity;
+  if (v.end && (day > v.end || day < v.start)) {
+    j.results = null; j.error = 'Cette date est hors de la période couverte par les horaires officiels publiés.'; render(); return;
+  }
+  j.busy = true; j.error = null; render();
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    const res = S.planner.plan(j.from, j.to, when, { arriveBy: j.mode === 'arrive' });
+    j.results = res.length ? res : null;
+    j.error = res.length ? null : 'Aucun itinéraire trouvé avec les horaires théoriques. Essayez un autre horaire ou un point plus proche d\'un arrêt.';
+  } catch (e) {
+    j.error = `Calcul impossible : ${e.message}`;
+  }
+  j.busy = false;
+  if (parse().parts[0] === 'trajets') render();
+}
+
+// Sélecteur de lieu : ma position, arrêts TCAT, adresses (Géoplateforme IGN).
+function openPicker(which) {
+  const overlay = document.createElement('div');
+  overlay.className = 'picker';
+  overlay.innerHTML = `
+    <div class="picker-head">
+      <label class="field grow">${icon('search', 18)}<input id="pick-q" type="search" placeholder="Arrêt, adresse, lieu" autocomplete="off" enterkeyhint="search"></label>
+      <button class="link-btn" data-close>Annuler</button>
+    </div>
+    <div class="picker-body" id="pick-res"></div>`;
+  document.body.appendChild(overlay);
+  const input = overlay.querySelector('#pick-q');
+  const res = overlay.querySelector('#pick-res');
+  let timer = null, seq = 0;
+  const choose = (ep) => {
+    S.journey[which] = ep; S.journey.results = null; S.journey.error = null;
+    overlay.remove();
+    if (S.journey.from && S.journey.to) searchJourney(); else render();
+  };
+  const draw = (addresses = null, addrError = false) => {
+    const q = input.value.trim();
+    let html = '';
+    if (!q) {
+      html += `<button class="list-row" data-me>${icon('locate', 20)}<span class="grow">${S.position ? 'Ma position' : S.geoError === 'denied' ? 'Localisation refusée' : 'Utiliser ma position'}</span></button>`;
+    } else {
+      const places = S.net.searchPlaces(q, 6);
+      if (places.length) html += `<p class="label pad">Arrêts TCAT</p>${places.map((p) => `<button class="list-row" data-place="${esc(p.id)}">${icon('bus', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}`;
+      if (addresses?.length) html += `<p class="label pad">Adresses et lieux</p>${addresses.map((a, i) => `<button class="list-row" data-addr="${i}">${icon('pin', 20)}<span class="grow"><strong>${esc(a.name)}</strong><span class="muted small">${esc(a.city)}</span></span></button>`).join('')}`;
+      if (addrError) html += '<p class="muted small pad">Recherche d\'adresse indisponible pour le moment.</p>';
+      if (!places.length && addresses && !addresses.length) html += '<p class="muted pad">Aucun résultat.</p>';
+    }
+    res.innerHTML = html;
+    res.querySelector('[data-me]')?.addEventListener('click', () => {
+      if (S.position) choose({ name: 'Ma position', ...S.position });
+      else { store.set('geoGranted', true); locate(() => choose({ name: 'Ma position', ...S.position })); }
+    });
+    res.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
+      const p = S.net.placeById.get(b.dataset.place); choose({ name: p.name, lat: p.lat, lon: p.lon });
+    }));
+    res.querySelectorAll('[data-addr]').forEach((b) => b.addEventListener('click', () => choose(addresses[+b.dataset.addr])));
+  };
+  input.addEventListener('input', () => {
+    draw();
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 3) return;
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const url = `${CONFIG.geocoder}?q=${encodeURIComponent(q)}&limit=8&lat=${CONFIG.center[0]}&lon=${CONFIG.center[1]}`;
+        const data = await (await fetch(url)).json();
+        if (my !== seq) return;
+        const list = (data.features || []).map((f) => ({
+          name: f.properties.name || f.properties.label, city: f.properties.city || '',
+          lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+        })).filter((a) => distance(a.lat, a.lon, CONFIG.center[0], CONFIG.center[1]) < 35000);
+        draw(list);
+      } catch { if (my === seq) draw([], true); }
+    }, 300);
+  });
+  overlay.querySelector('[data-close]').addEventListener('click', () => overlay.remove());
+  draw();
+  input.focus();
+}
+
+// ---------- Actions ----------
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const a = el.dataset.action;
+  const j = S.journey;
+  switch (a) {
+    case 'back': if (history.length > 1) history.back(); else location.hash = '#/'; break;
+    case 'fav-line': fav.toggleLine(el.dataset.id); render({ keepScroll: true }); break;
+    case 'fav-stop': fav.toggleStop(el.dataset.id); render({ keepScroll: true }); break;
+    case 'del-trip': fav.removeTrip(+el.dataset.i); render({ keepScroll: true }); break;
+    case 'locate': store.set('geoGranted', true); locate(); break;
+    case 'theme': store.set('theme', el.dataset.theme); applyTheme(); render({ keepScroll: true }); break;
+    case 'clear-favs':
+      if (confirm('Supprimer tous les favoris ?')) { ['favLines', 'favStops', 'favTrips'].forEach((k) => store.set(k, [])); render({ keepScroll: true }); }
+      break;
+    case 'reload': location.reload(); break;
+    case 'toggle-upcoming': {
+      const { params } = parse();
+      if (el.checked) params.set('avenir', '1'); else params.delete('avenir');
+      location.hash = `#/perturbations?${params}`;
+      break;
+    }
+    case 'pick': openPicker(el.dataset.which); break;
+    case 'swap': [j.from, j.to] = [j.to, j.from]; j.results = null; render({ keepScroll: true }); break;
+    case 'mode': j.mode = el.dataset.mode; if (j.mode !== 'now' && !j.when) j.when = new Date(); render({ keepScroll: true }); break;
+    case 'search-journey': searchJourney(); break;
+    case 'save-trip': {
+      const label = prompt('Nom du trajet', `${j.from.name} → ${j.to.name}`);
+      if (label !== null) { fav.addTrip({ label: label.trim() || `${j.from.name} → ${j.to.name}`, from: j.from, to: j.to }); el.textContent = 'Enregistré ✓'; }
+      break;
+    }
+    case 'map-filter': window.__mapFilter?.(); break;
+    case 'map-locate':
+      if (S.position) showMe(true); else { store.set('geoGranted', true); locate(() => showMe(true)); }
+      break;
+    case 'close-sheet': document.getElementById('map-sheet')?.classList.add('hidden'); break;
+    default: break;
+  }
+});
+
+// ---------- Démarrage ----------
+async function boot() {
+  view.innerHTML = `<div class="splash">${V.logo(64)}<div class="spinner"></div><p class="muted">Chargement du réseau TCAT…</p></div>`;
+  S.rt = new Realtime();
+  S.rt.addEventListener('update', () => { if (S.net) refreshLive(); });
+  try {
+    const [net, fares] = await Promise.all([
+      loadNetwork(CONFIG.networkUrl),
+      fetch(CONFIG.faresUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ]);
+    S.net = net;
+    S.fares = fares;
+  } catch (e) {
+    view.innerHTML = `<div class="splash">${V.logo(64)}<h2>Horaires indisponibles</h2><p class="muted center">Les horaires officiels n'ont pas pu être chargés (${esc(e.message)}). Vérifiez votre connexion. Aucune donnée n'est affichée tant que les horaires officiels ne sont pas chargés.</p><button class="btn primary" onclick="location.reload()">Réessayer</button></div>`;
+    return;
+  }
+  render();
+  S.rt.start();
+  setTimeout(() => { S.planner = new Planner(S.net); if (parse().parts[0] === 'trajets') render({ keepScroll: true }); }, 50);
+}
+
+// Hors-ligne
+const offline = document.getElementById('offline');
+const net = () => offline.classList.toggle('hidden', navigator.onLine);
+window.addEventListener('online', net);
+window.addEventListener('offline', net);
+net();
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+boot();
