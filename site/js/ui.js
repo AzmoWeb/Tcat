@@ -220,3 +220,24 @@ export function choiceSheet({ title, options, value, onPick }) {
 }
 
 export { fmtTime };
+
+/** Petit message temporaire en bas de l'écran. */
+export function toast(text) {
+  document.querySelector('.toast')?.remove();
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.setAttribute('role', 'status');
+  t.textContent = text;
+  document.body.appendChild(t);
+  requestAnimationFrame(() => t.classList.add('show'));
+  setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2400);
+}
+
+/** Partage natif (iPhone : SMS, WhatsApp, Snapchat…) ou copie du lien. */
+export async function share({ title, text, hash }) {
+  const url = `${location.origin}${location.pathname}${hash}`;
+  if (navigator.share) {
+    try { await navigator.share({ title, text, url }); return; } catch (e) { if (e?.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(`${text}\n${url}`); toast('Lien copié'); } catch { toast(url); }
+}

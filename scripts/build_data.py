@@ -253,7 +253,11 @@ def main(src, dst):
     stops_out = []
     for sid in used_stops:
         s = by_id[sid]
-        stops_out.append([sid, s.get("stop_name", ""), round(float(s["stop_lat"]), 6), round(float(s["stop_lon"]), 6), place_of_stop[sid]])
+        wb = s.get("wheelchair_boarding") or ""
+        if not wb and s.get("parent_station") in by_id:
+            wb = by_id[s["parent_station"]].get("wheelchair_boarding") or ""
+        stops_out.append([sid, s.get("stop_name", ""), round(float(s["stop_lat"]), 6), round(float(s["stop_lon"]), 6), place_of_stop[sid],
+                          int(wb) if wb.isdigit() else 0])
 
     feed_info = read(zf, "feed_info.txt", required=False)
     fi = feed_info[0] if feed_info else {}

@@ -152,8 +152,10 @@ export function homeView() {
         <span class="badges">${p.routeList.slice(0, 9).map((r) => badge(r, 'sm')).join('')}</span></span>
         <span class="open chev">${icon('chevron', 22)}</span></a>
       ${groups.length ? groups.map((g) => groupRow(g, now, 3)).join('') : '<p class="board-empty">Aucun passage prévu dans les 4 prochaines heures.</p>'}
+      ${lastBusLine(p, now)}
     </section>`;
   };
+  const daily = dailyTrips(now);
   const others = S.position ? net.nearest(S.position.lat, S.position.lon, 5).filter((x) => !depPlaces.includes(x.place)).slice(0, 4) : [];
   const news = S.news?.items?.slice(0, 3) || [];
 
@@ -166,6 +168,7 @@ export function homeView() {
     <button class="searchbar" data-action="search">${icon('search', 20)}<span>Où souhaitez-vous aller ?</span></button>
     ${!isStandalone && isIOS ? `<div class="card install">${icon('share', 20)}<span>Pour l'installer : bouton <strong>Partager</strong> de Safari, puis <strong>Sur l'écran d'accueil</strong>.</span></div>` : ''}
     ${trafficCard()}
+    ${daily}
     ${depPlaces.length ? depPlaces.map((p) => board(p, favStops.includes(p) ? 'Arrêt favori' : 'Arrêt le plus proche')).join('')
       : S.geoError === 'denied' ? notice('Localisation refusée. Autorisez-la dans Réglages, Safari, Localisation, ou ajoutez un arrêt en favori.', 'pin')
       : `<button class="card row-card" data-action="locate"><span class="tile-ic gold">${icon('locate')}</span><span class="grow"><strong>Afficher les départs près de moi</strong><span class="muted small">Votre position reste sur ce téléphone.</span></span>${chevron}</button>`}
@@ -186,6 +189,45 @@ export function homeView() {
     </div>
     <p class="footnote">${net.validity.start ? `Horaires officiels valables du ${fmtKey(net.validity.start)} au ${fmtKey(net.validity.end)}. ` : ''}Données TCAT / Troyes Champagne Métropole, transport.data.gouv.fr (licence ODbL). Application indépendante.</p>
   </div>`;
+}
+
+/** Après 19 h : rappel du dernier départ de chaque ligne à cet arrêt. */
+function lastBusLine(place, now) {
+  const h = +fmtTime(now).slice(0, 2);
+  if (h < 19 && h >= 4) return '';
+  const last = S.net.lastDepartures(place, now).slice(0, 4);
+  if (!last.length) return '<div class="board-foot"><span class="late">Plus aucun départ ce soir à cet arrêt</span></div>';
+  return `<div class="board-foot lastbus"><span class="muted small">Derniers départs</span><span class="lb-list">${last.map((d) => `<span>${badge(d.route, 'xs')} <b class="num">${fmtTime(d.time)}</b></span>`).join('')}</span></div>`;
+}
+
+/** Trajets enregistrés : prochain départ calculé automatiquement (retour inversé l'après-midi). */
+const dailyCache = new Map();
+function dailyTrips(now) {
+  const trips = fav.trips();
+  if (!trips.length) {
+    return `<a class="card row-card" href="#/trajets"><span class="tile-ic">${icon('route', 20)}</span><span class="grow"><strong>Ajoutez votre trajet du quotidien</strong><span class="muted small">Le prochain bus s'affichera ici chaque jour</span></span>${chevron}</a>`;
+  }
+  const evening = +fmtTime(now).slice(0, 2) >= 14;
+  const rows = trips.slice(0, 2).map((t, i) => {
+    const reverse = evening && t.roundTrip !== false;
+    const from = reverse ? t.to : t.from, to = reverse ? t.from : t.to;
+    let body;
+    if (!S.planner) body = '<span class="muted small">Calcul du prochain départ…</span>';
+    else {
+      const key = `${i}|${reverse}|${Math.floor(now / 60000)}`;
+      if (!dailyCache.has(key)) dailyCache.set(key, S.planner.plan(from, to, now, { max: 2 }).filter((j) => j.legs.some((l) => l.kind === 'ride'))[0] || null);
+      const j = dailyCache.get(key);
+      if (!j) body = '<span class="muted small">Pas de bus dans les 4 prochaines heures</span>';
+      else {
+        const ride = j.legs.find((l) => l.kind === 'ride');
+        const leave = Math.round((j.dep - now) / 60000);
+        body = `<span class="dt-legs">${j.legs.filter((l) => l.kind === 'ride').map((l) => badge(l.route, 'sm')).join(`<span class="muted">${icon('chevron', 12)}</span>`)}<span class="small">bus à <b class="num">${fmtTime(ride.dep)}</b> à ${esc(ride.from.name)}</span></span>
+          <span class="muted small">${leave <= 0 ? 'Partez maintenant' : `Partez dans ${leave} min`}, arrivée ${fmtTime(j.arr)}</span>`;
+      }
+    }
+    return `<a class="list-row daily" href="#/trajets?favori=${i}${reverse ? '&retour=1' : ''}"><span class="grow"><strong>${esc(reverse ? `${t.to.name} → ${t.from.name}` : t.label)}</strong>${body}</span>${chevron}</a>`;
+  });
+  return `${sectionTitle('Mes trajets', evening ? 'Retour affiché l\'après-midi' : '')}<div class="card list">${rows.join('')}</div>`;
 }
 
 function greeting(now) {
@@ -263,7 +305,7 @@ export function lineView(id, params) {
   const dir = dirs[di];
   return `
   <div class="page">
-    ${header(`Ligne ${r.badge}`, { actions: `<button class="icon-btn ${isFav ? 'gold' : ''}" data-action="fav-line" data-id="${esc(r.id)}" aria-label="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${isFav}">${icon('star', 22, isFav ? 'filled' : '')}</button>` })}
+    ${header(`Ligne ${r.badge}`, { actions: `<button class="icon-btn" data-action="share-line" data-id="${esc(r.id)}" aria-label="Partager">${icon('share')}</button><button class="icon-btn ${isFav ? 'gold' : ''}" data-action="fav-line" data-id="${esc(r.id)}" aria-label="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${isFav}">${icon('star', 22, isFav ? 'filled' : '')}</button>` })}
     <div class="line-hero">${badge(r, 'xl')}<div><strong>${esc(r.name)}</strong><span class="muted small">${dir ? dir.stops.length : 0} arrêts</span></div></div>
     <a class="btn ghost" href="#/carte?ligne=${encodeURIComponent(r.id)}">${icon('map', 18)} Voir le tracé sur la carte</a>
     ${alerts.length ? `${sectionTitle('Perturbations')}<div class="card list">${alerts.map(disruptionRow).join('')}</div>` : ''}
@@ -296,7 +338,11 @@ export function stopView(id, params) {
 
   let body;
   if (tab === 'passages') {
-    body = `<div id="live-deps">${stopDepartures(place, route)}</div>`;
+    const last = net.lastDepartures(place, new Date()).filter((d) => !route || d.route.i === route.i);
+    body = `<div id="live-deps">${stopDepartures(place, route)}</div>
+      ${sectionTitle('Derniers départs du jour')}
+      ${last.length ? `<div class="card list">${last.map((d) => `<div class="list-row">${badge(d.route, 'sm')}<span class="grow">${esc(d.headsign)}</span><strong class="num cond">${fmtTime(d.time)}</strong></div>`).join('')}</div>`
+        : notice('Plus aucun départ aujourd\'hui à cet arrêt.', 'clock')}`;
   } else {
     const today = dayKey(new Date());
     const day = params.get('jour') || today;
@@ -331,9 +377,11 @@ export function stopView(id, params) {
   return `
   <div class="page">
     ${header(place.name, { actions: `
+      <button class="icon-btn" data-action="share-stop" data-id="${esc(place.id)}" aria-label="Partager">${icon('share')}</button>
       <a class="icon-btn" href="#/trajets?vers=${encodeURIComponent(place.id)}" aria-label="Itinéraire vers cet arrêt">${icon('route')}</a>
       <button class="icon-btn ${isFav ? 'gold' : ''}" data-action="fav-stop" data-id="${esc(place.id)}" aria-label="${isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-pressed="${isFav}">${icon('star', 22, isFav ? 'filled' : '')}</button>` })}
     <h2 class="hero-title">${esc(place.name)}</h2>
+    ${accessLine(place)}
     ${stopAlerts.map((d) => `<a class="alert-line" href="#/perturbation/${encodeURIComponent(d.id)}">${icon('alert', 16)} ${esc(d.title)}</a>`).join('')}
     <div class="segmented">
       <a href="${q({ vue: 'passages' })}" class="${tab === 'passages' ? 'on' : ''}">Prochains passages</a>
@@ -343,6 +391,13 @@ export function stopView(id, params) {
     ${body}
   </div>`;
 }
+
+export function accessLine(place) {
+  if (!S.net.hasAccessData || place.access === 'unknown') return '';
+  const txt = { yes: 'Arrêt accessible en fauteuil roulant', partial: 'Accessible en fauteuil sur certains quais', no: 'Arrêt non accessible en fauteuil roulant' }[place.access];
+  return `<p class="access ${place.access}">${wheel()} ${txt}</p>`;
+}
+export const wheel = () => '<svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="4" r="1.6"/><path d="M11 7v6h5l2 5"/><path d="M8 10.5a5.5 5.5 0 1 0 7 7.5"/></svg>';
 
 export function stopDepartures(place, route) {
   const net = S.net, now = new Date();
@@ -615,7 +670,7 @@ export function journeyDetailView(index) {
   if (!r) return missing();
   return `
   <div class="page">
-    ${header('Itinéraire')}
+    ${header('Itinéraire', { actions: `<button class="icon-btn" data-action="share-journey" data-i="${index}" aria-label="Partager">${icon('share')}</button>` })}
     <div id="jmap" class="map-box"></div>
     <div class="j-summary"><div><strong class="num huge">${fmtTime(r.dep)} → ${fmtTime(r.arr)}</strong><span class="muted">Durée totale ${fmtDuration((r.arr - r.dep) / 1000)}</span></div>${theo}</div>
     <div class="card steps">

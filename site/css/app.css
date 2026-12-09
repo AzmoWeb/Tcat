@@ -435,3 +435,17 @@ input.check:checked::after { content: ""; width: 6px; height: 11px; border: soli
 .wheel-fade.bottom { bottom: 0; background: linear-gradient(transparent, var(--sunk)); }
 
 .sheet .btn.ghost, .modal-sheet .btn.ghost { background: var(--sunk); }
+
+/* Trajets du jour, derniers départs, accessibilité, toast */
+.daily { align-items: flex-start; }
+.dt-legs { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.dt-legs b { font-size: 15px; }
+.board-foot.lastbus { flex-direction: column; align-items: flex-start; gap: 6px; }
+.lb-list { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.lb-list span { display: inline-flex; align-items: center; gap: 5px; }
+.cond { font: 700 20px/1 var(--cond); }
+.access { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.access.yes { color: var(--live); } .access.no { color: var(--ink-3); }
+.toast { position: fixed; z-index: 3000; left: 50%; bottom: calc(var(--tab-h) + env(safe-area-inset-bottom) + 14px); transform: translate(-50%, 12px); opacity: 0;
+  background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-weight: 650; font-size: 14.5px; transition: opacity .2s, transform .2s; max-width: 90vw; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

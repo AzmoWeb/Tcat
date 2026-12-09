@@ -1,7 +1,7 @@
 // Carte interactive du réseau (Leaflet + fonds CARTO / OpenStreetMap).
 /* global L */
 import { CONFIG } from './config.js';
-import { S, badge, groupDepartures, lineGroups, fav } from './views.js';
+import { S, badge, groupDepartures, lineGroups, fav, accessLine } from './views.js';
 import { esc, icon, lineColors, store, fmtTime, fmtCountdown, distance, normalize } from './util.js';
 
 let map = null;
@@ -204,6 +204,7 @@ export function mountMap(params) {
     sheet.innerHTML = `
       <div class="sheet-row"><span class="pole-mini"></span><div class="grow"><strong class="sheet-name">${esc(place.name)}</strong><span class="badges">${place.routeList.map((r) => badge(r, 'sm')).join('')}</span></div>
         <button class="icon-btn" data-action="close-sheet" aria-label="Fermer">${icon('close')}</button></div>
+      ${accessLine(place)}
       <div class="list">${groups.map((g) => {
         const d = g.items[0];
         const est = S.rt.estimate(d, net);

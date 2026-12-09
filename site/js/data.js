@@ -13,7 +13,7 @@ export class Network {
     this.routeById = new Map(this.routes.map((r) => [r.id, r]));
     this.sortedRoutesAll = [...this.routes].sort((a, b) =>
       (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.badge.localeCompare(b.badge, 'fr', { numeric: true }));
-    this.stops = raw.stops.map(([id, name, lat, lon, place], i) => ({ i, id, name: pretty(name), lat, lon, place }));
+    this.stops = raw.stops.map(([id, name, lat, lon, place, wb = 0], i) => ({ i, id, name: pretty(name), lat, lon, place, wb }));
     this.stopById = new Map(this.stops.map((s) => [s.id, s]));
     this.places = raw.places.map(([id, name, lat, lon, stops], i) => ({ i, id, name: pretty(name), lat, lon, stops, routes: new Set(), key: normalize(name) }));
     this.placeById = new Map(this.places.map((p) => [p.id, p]));
@@ -42,7 +42,11 @@ export class Network {
     });
     for (const list of this.events) list.sort((a, b) => a[0] - b[0]);
     this.sortedRoutes = this.sortedRoutesAll.filter((r) => used.has(r.i));
+    // Accessibilité (wheelchair_boarding du GTFS : 1 = accessible, 2 = non accessible, 0 = inconnu).
+    this.hasAccessData = this.stops.some((s) => s.wb === 1 || s.wb === 2);
     for (const place of this.places) {
+      const w = place.stops.map((s) => this.stops[s].wb);
+      place.access = w.includes(1) ? (w.every((x) => x === 1) ? 'yes' : 'partial') : w.includes(2) ? 'no' : 'unknown';
       place.routeList = [...place.routes].map((r) => this.routes[r]).sort((a, b) =>
         (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.badge.localeCompare(b.badge, 'fr', { numeric: true }));
     }
@@ -133,6 +137,26 @@ export class Network {
       }
     }
     return out.sort((a, b) => a.time - b.time);
+  }
+
+  /** Derniers départs du jour de service en cours, par ligne et direction (après `from`). */
+  lastDepartures(place, from) {
+    const key = dayKey(new Date(from.getTime() - 4 * 3600e3)); // la nuit, on reste sur la journée de service de la veille
+    const active = this.active(key);
+    const ref = serviceRef(key);
+    const t0 = Math.floor((from - ref) / 1000);
+    const best = new Map();
+    for (const s of place.stops) {
+      for (const [dep, pi, ti, k] of this.events[s]) {
+        if (dep < t0) continue;
+        const p = this.patterns[pi];
+        if (!active.has(p.t[ti][0])) continue;
+        const g = `${p.r}|${p.h}`;
+        if (!best.has(g) || best.get(g)[0] < dep) best.set(g, [dep, pi, ti, k]);
+      }
+    }
+    return [...best.values()].map(([dep, pi, ti, k]) => this.makeDeparture(pi, ti, k, key, ref, dep))
+      .sort((a, b) => a.route.badge.localeCompare(b.route.badge, 'fr', { numeric: true }));
   }
 
   searchPlaces(query, limit = 30) {

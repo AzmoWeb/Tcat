@@ -6,7 +6,7 @@ import { Planner } from './planner.js';
 import { esc, icon, store, distance, dayKey } from './util.js';
 import * as V from './views.js';
 import { mapView, mountMap, mountJourneyMap, showMe } from './map.js';
-import { dateTimeSheet, confirmSheet, promptSheet } from './ui.js';
+import { dateTimeSheet, confirmSheet, promptSheet, share, toast } from './ui.js';
 
 const { S, fav } = V;
 const view = document.getElementById('view');
@@ -109,7 +109,15 @@ function prepareJourney(params) {
   }
   if (params.get('favori') != null) {
     const t = fav.trips()[+params.get('favori')];
-    if (t) { j.from = t.from; j.to = t.to; j.mode = 'now'; j.results = null; setTimeout(searchJourney, 0); }
+    const back = params.get('retour') === '1';
+    if (t) { j.from = back ? t.to : t.from; j.to = back ? t.from : t.to; j.mode = 'now'; j.results = null; setTimeout(searchJourney, 0); }
+    history.replaceState(null, '', '#/trajets');
+  }
+  // Lien partagé : #/trajets?de=lat,lon,nom&a=lat,lon,nom
+  const ep = (v) => { if (!v) return null; const [lat, lon, ...n] = v.split(','); return isFinite(+lat) && isFinite(+lon) ? { lat: +lat, lon: +lon, name: n.join(',') || 'Point' } : null; };
+  if (params.get('a')) {
+    const to = ep(params.get('a')), from = ep(params.get('de'));
+    if (to) { j.to = to; j.from = from || j.from; j.mode = 'now'; j.results = null; if (j.from) setTimeout(searchJourney, 0); }
     history.replaceState(null, '', '#/trajets');
   }
   if (params.get('focus') === 'to') {
@@ -147,6 +155,13 @@ async function searchJourney() {
   if (parse().parts[0] === 'trajets') render();
 }
 
+function recentHtml(after = false) {
+  const list = store.get('recents', []);
+  if (!list.length) return '';
+  const rows = list.map((r, i) => `<button class="list-row" data-recent="${i}">${icon('clock', 20)}<span class="grow"><strong>${esc(r.name)}</strong></span></button>`).join('');
+  return `<p class="label pad">Récents</p>${rows}`;
+}
+
 // Sélecteur de lieu : ma position, arrêts TCAT, adresses (Géoplateforme IGN).
 function openPicker(which) {
   const overlay = document.createElement('div');
@@ -163,6 +178,7 @@ function openPicker(which) {
   let timer = null, seq = 0;
   const global = which === 'global';
   const choose = (ep) => {
+    if (ep.name !== 'Ma position') store.set('recents', [ep, ...store.get('recents', []).filter((r) => r.name !== ep.name)].slice(0, 6));
     overlay.remove();
     if (global) {
       // Adresse ou lieu choisi depuis l'accueil : itinéraire depuis ma position.
@@ -184,9 +200,10 @@ function openPicker(which) {
       const near = S.position ? S.net.nearest(S.position.lat, S.position.lon, 3).map((x) => x.place) : [];
       const quick = [...favs, ...near.filter((p) => !favs.includes(p))].slice(0, 6);
       html += quick.length ? `<p class="label pad">${favs.length ? 'Vos arrêts' : 'Arrêts proches'}</p>${quick.map((p) => `<button class="list-row" data-goto="#/arret/${encodeURIComponent(p.id)}">${icon(favs.includes(p) ? 'star' : 'pin', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}` : '';
+      html += recentHtml();
       html += '<p class="kbd-hint">Tapez une ligne (ex. « 4 »), un arrêt ou une adresse.</p>';
     } else if (!q) {
-      html += `<button class="list-row" data-me>${icon('locate', 20)}<span class="grow">${S.position ? 'Ma position' : S.geoError === 'denied' ? 'Localisation refusée' : 'Utiliser ma position'}</span></button>`;
+      html += `<button class="list-row" data-me>${icon('locate', 20)}<span class="grow">${S.position ? 'Ma position' : S.geoError === 'denied' ? 'Localisation refusée' : 'Utiliser ma position'}</span></button>${recentHtml()}`;
     } else {
       if (global) {
         const nq = q.toLowerCase();
@@ -208,7 +225,13 @@ function openPicker(which) {
     res.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
       const p = S.net.placeById.get(b.dataset.place); choose({ name: p.name, lat: p.lat, lon: p.lon });
     }));
-    res.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
+    res.querySelectorAll('[data-recent]').forEach((b) => b.addEventListener('click', () => choose(store.get('recents', [])[+b.dataset.recent])));
+    res.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => {
+      const m = b.dataset.goto.match(/^#\/arret\/(.+)$/);
+      const p = m && S.net.placeById.get(decodeURIComponent(m[1]));
+      if (p) store.set('recents', [{ name: p.name, lat: p.lat, lon: p.lon }, ...store.get('recents', []).filter((r) => r.name !== p.name)].slice(0, 6));
+      go(b.dataset.goto);
+    }));
     res.querySelectorAll('[data-addr]').forEach((b) => b.addEventListener('click', () => choose(addresses[+b.dataset.addr])));
   };
   input.addEventListener('input', () => {
@@ -276,7 +299,29 @@ document.addEventListener('click', (e) => {
     case 'search-journey': searchJourney(); break;
     case 'save-trip': {
       promptSheet({ title: 'Enregistrer ce trajet', value: `${j.from.name} → ${j.to.name}`, placeholder: 'Ex. Maison → Travail',
-        onOk: (label) => { fav.addTrip({ label: label || `${j.from.name} → ${j.to.name}`, from: j.from, to: j.to }); el.textContent = 'Enregistré ✓'; } });
+        onOk: (label) => { fav.addTrip({ label: label || `${j.from.name} → ${j.to.name}`, from: j.from, to: j.to, roundTrip: true }); el.textContent = 'Enregistré'; toast("Trajet ajouté à l'accueil"); } });
+      break;
+    }
+    case 'share-stop': {
+      const p = S.net.placeById.get(el.dataset.id);
+      const d = S.net.departures(p, new Date(), { limit: 1 })[0];
+      share({ title: `Arrêt ${p.name}`, text: `Prochains bus à l'arrêt ${p.name}${d ? ` (ligne ${d.route.badge} à ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(d.time)})` : ''}`, hash: `#/arret/${encodeURIComponent(p.id)}` });
+      break;
+    }
+    case 'share-line': {
+      const r = S.net.routeById.get(el.dataset.id);
+      share({ title: `Ligne ${r.badge}`, text: `Ligne ${r.badge} TCAT : ${r.name}`, hash: `#/ligne/${encodeURIComponent(r.id)}` });
+      break;
+    }
+    case 'share-journey': {
+      const r = S.journey.results?.[+el.dataset.i];
+      if (!r) break;
+      const a = r.legs[0].from, b = r.legs[r.legs.length - 1].to;
+      const fmt = (p, n) => `${p.lat.toFixed(5)},${p.lon.toFixed(5)},${encodeURIComponent(n)}`;
+      const ride = r.legs.find((l) => l.kind === 'ride');
+      const t = (d) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(d);
+      share({ title: 'Itinéraire TCAT', text: `${a.name === 'Ma position' ? 'Départ' : a.name} → ${b.name} : ${ride ? `ligne ${ride.route.badge} à ${t(ride.dep)} depuis ${ride.from.name}, ` : ''}arrivée ${t(r.arr)}`,
+        hash: `#/trajets?a=${fmt(b, b.name)}${a.name !== 'Ma position' ? `&de=${fmt(a, a.name)}` : ''}` });
       break;
     }
     case 'map-filter': window.__mapFilter?.(); break;
@@ -310,7 +355,7 @@ async function boot() {
   }
   render();
   S.rt.start();
-  setTimeout(() => { S.planner = new Planner(S.net); if (parse().parts[0] === 'trajets') render({ keepScroll: true }); }, 50);
+  setTimeout(() => { S.planner = new Planner(S.net); if (['trajets', ''].includes(parse().parts[0])) render({ keepScroll: true }); }, 50);
 }
 
 // Hors-ligne
