@@ -184,3 +184,33 @@ const P = {
 };
 export const icon = (name, size = 22, extra = '') =>
   `<svg class="ic ${extra}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+
+// ---- Mise en forme des noms officiels (souvent en MAJUSCULES dans le GTFS) ----
+const SMALL = new Set(['de', 'du', 'des', 'et', 'au', 'aux', 'à', 'a', 'en', 'sur', 'sous', 'le', 'la', 'les', 'l', 'd', 'vers']);
+const KEEP = new Set(['SNCF', 'ZI', 'ZA', 'ZAC', 'TAD', 'RDC', 'CHU', 'IUT', 'UTT', 'RAM', 'PEGAZ', 'GASEO', 'RESER', 'RE/SP', 'TCAT', 'EPF', 'CFA', 'IUFM', 'ESC', 'Y', 'II', 'III', 'IV']);
+
+function word(w, first) {
+  if (!w) return w;
+  if (KEEP.has(w.toUpperCase()) && w === w.toUpperCase() && !/^(A|AU|DE|LA|LE)$/.test(w)) return w;
+  if (/^\d/.test(w)) return w.toLowerCase();              // 1ER → 1er, 14 → 14
+  const lower = w.toLocaleLowerCase('fr');
+  if (!first && SMALL.has(lower)) return lower;
+  const out = lower.replace(/(^|[-'’/.])(\p{L})/gu, (m, sep, c) => sep + c.toLocaleUpperCase('fr'));
+  return first ? out : out.replace(/^([DL])(['’])/, (m, c, q) => c.toLowerCase() + q);
+}
+
+/** « ST JULIEN MOLINE - RDC C.ADMINISTRATIF » → « St Julien Moline – RDC C.Administratif ». */
+export function pretty(s) {
+  if (!s || /\p{Ll}/u.test(s)) return s || '';            // déjà en casse normale : inchangé
+  return s
+    .replace(/\s*>\s*/g, ' → ')
+    .replace(/\s+VERS\s+/g, ' → ')
+    .split(/(\s+-\s+|\s+→\s+|\s*\/\s*|\s+)/)
+    .reduce((acc, part, i, all) => {
+      if (/^\s+$/.test(part)) return acc + part;
+      if (/^\s*(-|→|\/)\s*$/.test(part)) return acc + part.replace('-', '–');
+      const prev = all.slice(0, i).reverse().find((x) => !/^\s+$/.test(x));
+      const first = !prev || /^\s*(-|→|\/)\s*$/.test(prev);
+      return acc + word(part, first);
+    }, '');
+}

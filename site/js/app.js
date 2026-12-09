@@ -151,7 +151,7 @@ function openPicker(which) {
   overlay.className = 'picker';
   overlay.innerHTML = `
     <div class="picker-head">
-      <label class="field grow">${icon('search', 18)}<input id="pick-q" type="search" placeholder="Arrêt, adresse, lieu" autocomplete="off" enterkeyhint="search"></label>
+      <label class="field grow">${icon('search', 18)}<input id="pick-q" type="search" placeholder="${which === 'global' ? 'Ligne, arrêt, adresse…' : 'Arrêt, adresse, lieu'}" autocomplete="off" enterkeyhint="search"></label>
       <button class="link-btn" data-close>Annuler</button>
     </div>
     <div class="picker-body" id="pick-res"></div>`;
@@ -159,20 +159,42 @@ function openPicker(which) {
   const input = overlay.querySelector('#pick-q');
   const res = overlay.querySelector('#pick-res');
   let timer = null, seq = 0;
+  const global = which === 'global';
   const choose = (ep) => {
-    S.journey[which] = ep; S.journey.results = null; S.journey.error = null;
     overlay.remove();
+    if (global) {
+      // Adresse ou lieu choisi depuis l'accueil : itinéraire depuis ma position.
+      S.journey.to = ep; S.journey.results = null; S.journey.error = null;
+      if (!S.journey.from && S.position) S.journey.from = { name: 'Ma position', ...S.position };
+      location.hash = '#/trajets';
+      if (S.journey.from) setTimeout(searchJourney, 0); else setTimeout(() => openPicker('from'), 60);
+      return;
+    }
+    S.journey[which] = ep; S.journey.results = null; S.journey.error = null;
     if (S.journey.from && S.journey.to) searchJourney(); else render();
   };
+  const go = (hash) => { overlay.remove(); location.hash = hash; };
   const draw = (addresses = null, addrError = false) => {
     const q = input.value.trim();
     let html = '';
-    if (!q) {
+    if (!q && global) {
+      const favs = fav.stops().map((id) => S.net.placeById.get(id)).filter(Boolean);
+      const near = S.position ? S.net.nearest(S.position.lat, S.position.lon, 3).map((x) => x.place) : [];
+      const quick = [...favs, ...near.filter((p) => !favs.includes(p))].slice(0, 6);
+      html += quick.length ? `<p class="label pad">${favs.length ? 'Vos arrêts' : 'Arrêts proches'}</p>${quick.map((p) => `<button class="list-row" data-goto="#/arret/${encodeURIComponent(p.id)}">${icon(favs.includes(p) ? 'star' : 'pin', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}` : '';
+      html += '<p class="kbd-hint">Tapez une ligne (ex. « 4 »), un arrêt ou une adresse.</p>';
+    } else if (!q) {
       html += `<button class="list-row" data-me>${icon('locate', 20)}<span class="grow">${S.position ? 'Ma position' : S.geoError === 'denied' ? 'Localisation refusée' : 'Utiliser ma position'}</span></button>`;
     } else {
+      if (global) {
+        const nq = q.toLowerCase();
+        const lines = S.net.sortedRoutes.filter((r) => r.badge.toLowerCase() === nq || r.badge.toLowerCase().startsWith(nq) || (nq.length > 2 && r.name.toLowerCase().includes(nq))).slice(0, 5);
+        if (lines.length) html += `<p class="label pad">Lignes</p>${lines.map((r) => `<button class="list-row" data-goto="#/ligne/${encodeURIComponent(r.id)}">${V.badge(r)}<span class="grow"><strong>${esc(r.name)}</strong></span></button>`).join('')}`;
+      }
       const places = S.net.searchPlaces(q, 6);
-      if (places.length) html += `<p class="label pad">Arrêts TCAT</p>${places.map((p) => `<button class="list-row" data-place="${esc(p.id)}">${icon('bus', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}`;
-      if (addresses?.length) html += `<p class="label pad">Adresses et lieux</p>${addresses.map((a, i) => `<button class="list-row" data-addr="${i}">${icon('pin', 20)}<span class="grow"><strong>${esc(a.name)}</strong><span class="muted small">${esc(a.city)}</span></span></button>`).join('')}`;
+      if (places.length && global) html += `<p class="label pad">Arrêts TCAT</p>${places.map((p) => `<button class="list-row" data-goto="#/arret/${encodeURIComponent(p.id)}">${icon('bus', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}`;
+      else if (places.length) html += `<p class="label pad">Arrêts TCAT</p>${places.map((p) => `<button class="list-row" data-place="${esc(p.id)}">${icon('bus', 20)}<span class="grow"><strong>${esc(p.name)}</strong><span class="badges">${p.routeList.slice(0, 6).map((r) => V.badge(r, 'sm')).join('')}</span></span></button>`).join('')}`;
+      if (addresses?.length) html += `<p class="label pad">${global ? 'Adresses · itinéraire depuis ma position' : 'Adresses et lieux'}</p>${addresses.map((a, i) => `<button class="list-row" data-addr="${i}">${icon('pin', 20)}<span class="grow"><strong>${esc(a.name)}</strong><span class="muted small">${esc(a.city)}</span></span></button>`).join('')}`;
       if (addrError) html += '<p class="muted small pad">Recherche d\'adresse indisponible pour le moment.</p>';
       if (!places.length && addresses && !addresses.length) html += '<p class="muted pad">Aucun résultat.</p>';
     }
@@ -184,6 +206,7 @@ function openPicker(which) {
     res.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
       const p = S.net.placeById.get(b.dataset.place); choose({ name: p.name, lat: p.lat, lon: p.lon });
     }));
+    res.querySelectorAll('[data-goto]').forEach((b) => b.addEventListener('click', () => go(b.dataset.goto)));
     res.querySelectorAll('[data-addr]').forEach((b) => b.addEventListener('click', () => choose(addresses[+b.dataset.addr])));
   };
   input.addEventListener('input', () => {
@@ -234,6 +257,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'pick': openPicker(el.dataset.which); break;
+    case 'search': openPicker('global'); break;
     case 'swap': [j.from, j.to] = [j.to, j.from]; j.results = null; render({ keepScroll: true }); break;
     case 'mode': j.mode = el.dataset.mode; if (j.mode !== 'now' && !j.when) j.when = new Date(); render({ keepScroll: true }); break;
     case 'search-journey': searchJourney(); break;

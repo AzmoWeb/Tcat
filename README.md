@@ -15,7 +15,7 @@ Elle s'ouvre dans Safari et s'installe sur l'écran d'accueil de l'iPhone (plein
 3. Sur la page du dépôt : **uploading an existing file**, puis glissez **tout le contenu** du dossier `tcat-web` (y compris le dossier caché `.github` — sur Mac, affichez-le avec ⌘⇧. ; sinon créez le fichier `.github/workflows/deploy.yml` via **Add file > Create new file** et collez son contenu). **Commit changes**.
 4. **Settings > Pages** : Source = **Deploy from a branch**, branche **gh-pages** / **(root)** (souvent réglé automatiquement).
 5. Onglet **Actions** : ouvrez « Publier TCAT » > **Run workflow**. Après 1 à 2 minutes, la coche verte apparaît.
-6. Votre lien : **https://VOTRE-PSEUDO.github.io/tcat/** (affiché aussi dans Settings > Pages).
+6. Votre lien : **https://VOTRE-PSEUDO.github.io/NOM-DU-DEPOT/** (respectez les majuscules : ici https://azmoweb.github.io/Tcat/) (affiché aussi dans Settings > Pages).
 
 ## L'installer sur iPhone (et la partager)
 

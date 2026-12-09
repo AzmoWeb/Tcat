@@ -199,10 +199,8 @@ export class Realtime extends EventTarget {
   async refresh() {
     const jobs = [
       this.fetchFeed(CONFIG.realtime.alerts).then((f) => {
-        this.disruptions = f.alerts.map(toDisruption).sort((a, b) => b.severity - a.severity || (b.start || 0) - (a.start || 0));
-        this.status.alerts = this.freshness(f);
-        this.updatedAt.alerts = f.timestamp ? new Date(f.timestamp * 1000) : new Date();
-      }).catch(() => { this.status.alerts = 'unavailable'; }),
+        this.setAlerts(f.alerts, f.timestamp ? new Date(f.timestamp * 1000) : new Date(), this.freshness(f), 'direct');
+      }).catch(() => this.loadRelayedAlerts()),
       this.fetchFeed(CONFIG.realtime.tripUpdates).then((f) => this.applyTripUpdates(f))
         .catch(() => { this.status.trips = 'unavailable'; this.tripUpdates = new Map(); }),
       this.fetchFeed(CONFIG.realtime.vehicles).then((f) => {
@@ -213,6 +211,28 @@ export class Realtime extends EventTarget {
     ];
     await Promise.all(jobs);
     this.dispatchEvent(new Event('update'));
+  }
+
+  setAlerts(alerts, updatedAt, status, source) {
+    this.disruptions = alerts.map(toDisruption).sort((a, b) => b.severity - a.severity || (b.start || 0) - (a.start || 0));
+    this.status.alerts = status;
+    this.updatedAt.alerts = updatedAt;
+    this.alertsSource = source;
+  }
+
+  /** Repli : copie du flux officiel d'alertes, relevée toutes les ~10 min par GitHub Actions (data/alerts.json). */
+  async loadRelayedAlerts() {
+    try {
+      const res = await fetch(`${CONFIG.alertsRelayUrl}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      const fetched = new Date(data.fetchedAt);
+      const age = (Date.now() - fetched) / 1000;
+      this.setAlerts(data.alerts || [], data.feedTimestamp ? new Date(data.feedTimestamp * 1000) : fetched,
+        age <= 40 * 60 ? 'available' : 'stale', 'relay');
+    } catch {
+      this.status.alerts = 'unavailable';
+    }
   }
 
   applyTripUpdates(feed) {

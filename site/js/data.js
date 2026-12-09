@@ -1,5 +1,5 @@
 // Réseau TCAT en mémoire, construit à partir de data/network.json (GTFS officiel converti).
-import { dayKey, addDays, serviceRef, normalize, distance } from './util.js';
+import { dayKey, addDays, serviceRef, normalize, distance, pretty } from './util.js';
 
 export class Network {
   constructor(raw) {
@@ -7,17 +7,20 @@ export class Network {
     this.feed = raw.feed;
     this.generatedAt = raw.generatedAt;
     this.routes = raw.routes.map(([id, short, long, color, textColor, sort], i) => ({
-      i, id, short, long, color, textColor, sort,
-      badge: short || long, name: long || `Ligne ${short}`,
+      i, id, short, long: pretty(long), color, textColor, sort,
+      badge: short || (long.length <= 6 ? long : id), name: pretty(long) || `Ligne ${short}`,
     }));
     this.routeById = new Map(this.routes.map((r) => [r.id, r]));
-    this.sortedRoutes = [...this.routes].sort((a, b) =>
+    this.sortedRoutesAll = [...this.routes].sort((a, b) =>
       (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.badge.localeCompare(b.badge, 'fr', { numeric: true }));
-    this.stops = raw.stops.map(([id, name, lat, lon, place], i) => ({ i, id, name, lat, lon, place }));
+    this.stops = raw.stops.map(([id, name, lat, lon, place], i) => ({ i, id, name: pretty(name), lat, lon, place }));
     this.stopById = new Map(this.stops.map((s) => [s.id, s]));
-    this.places = raw.places.map(([id, name, lat, lon, stops], i) => ({ i, id, name, lat, lon, stops, routes: new Set(), key: normalize(name) }));
+    this.places = raw.places.map(([id, name, lat, lon, stops], i) => ({ i, id, name: pretty(name), lat, lon, stops, routes: new Set(), key: normalize(name) }));
     this.placeById = new Map(this.places.map((p) => [p.id, p]));
     this.patterns = raw.patterns;
+    for (const p of this.patterns) p.h = pretty(p.h);
+    // Lignes réellement exploitées (au moins une course).
+    const used = new Set(raw.patterns.map((p) => p.r));
     this.shapes = raw.shapes;
     this.days = raw.days;
     this.activeCache = new Map();
@@ -38,6 +41,7 @@ export class Network {
       for (const s of p.s) this.places[this.stops[s].place].routes.add(p.r);
     });
     for (const list of this.events) list.sort((a, b) => a[0] - b[0]);
+    this.sortedRoutes = this.sortedRoutesAll.filter((r) => used.has(r.i));
     for (const place of this.places) {
       place.routeList = [...place.routes].map((r) => this.routes[r]).sort((a, b) =>
         (a.sort ?? 1e9) - (b.sort ?? 1e9) || a.badge.localeCompare(b.badge, 'fr', { numeric: true }));

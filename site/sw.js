@@ -21,6 +21,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Temps réel et recherche d'adresse : jamais de cache (aucune donnée périmée présentée comme actuelle).
   if (url.origin !== location.origin) return;
+  // Copie des alertes : toujours en direct (jamais d'alerte périmée servie depuis le cache).
+  if (url.pathname.endsWith('/data/alerts.json')) return;
   // Données du réseau : réseau d'abord, cache en secours (hors-ligne).
   if (url.pathname.endsWith('/data/network.json')) {
     e.respondWith(fetch(e.request).then((res) => {

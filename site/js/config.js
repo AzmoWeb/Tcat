@@ -3,6 +3,8 @@ export const CONFIG = {
   // Données préparées chaque nuit par GitHub Actions à partir du GTFS officiel.
   networkUrl: 'data/network.json',
   faresUrl: 'fares.json',
+  // Copie des alertes officielles relevée par GitHub Actions (utilisée si le flux direct est bloqué).
+  alertsRelayUrl: 'data/alerts.json',
 
   // Flux temps réel officiels (GTFS-RT, transport.data.gouv.fr).
   // Si le navigateur les bloque (CORS), renseignez `realtimeProxy` (voir README) ; sinon le temps réel est indiqué indisponible.
@@ -33,5 +35,5 @@ export const CONFIG = {
     odbl: 'https://opendatacommons.org/licenses/odbl/1.0/',
   },
   center: [48.2973, 4.0744],
-  version: '1.0.0',
+  version: '1.1.0',
 };

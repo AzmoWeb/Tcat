@@ -1,13 +1,15 @@
-# Télécharge chaque nuit le GTFS officiel TCAT, prépare les données et publie le site
-# sur la branche gh-pages (GitHub Pages). Gratuit sur un dépôt public.
-# Si le téléchargement ou la conversion échoue, le site en ligne reste inchangé.
+# Publication automatique de TCAT sur GitHub Pages (branche gh-pages). Gratuit sur un dépôt public.
+#  - chaque nuit (et à chaque modification du code) : téléchargement du GTFS officiel et reconstruction complète ;
+#  - toutes les 10 minutes environ : copie du flux officiel des perturbations (repli si le navigateur bloque le flux direct).
+# En cas d'échec, le site déjà en ligne reste inchangé.
 name: Publier TCAT
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 3 * * *"   # chaque jour vers 4 h 17 (heure de Paris en hiver)
+    - cron: "17 3 * * *"
+    - cron: "*/10 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -15,36 +17,50 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+
+      - name: Récupérer la version en ligne
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: previous
+        continue-on-error: true
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Télécharger le GTFS officiel TCAT
-        run: |
-          curl --fail --location --retry 3 --max-time 120 \
-            -o gtfs.zip "https://transport.data.gouv.fr/resources/79847/download"
-          unzip -l gtfs.zip
-
-      - name: Préparer les données
+      - name: Horaires officiels (GTFS)
         run: |
           mkdir -p site/data
-          python3 scripts/build_data.py gtfs.zip site/data/network.json
-          ls -la site/data
+          if [ "${{ github.event.schedule }}" = "*/10 * * * *" ] && [ -f previous/data/network.json ]; then
+            echo "Relevé des perturbations : horaires de la dernière version conservés."
+            cp previous/data/network.json site/data/network.json
+          else
+            curl --fail --location --retry 3 --max-time 120 \
+              -o gtfs.zip "https://transport.data.gouv.fr/resources/79847/download"
+            python3 scripts/build_data.py gtfs.zip site/data/network.json
+          fi
 
-      - name: Version du site (mise à jour du cache hors-ligne)
+      - name: Perturbations (copie du flux officiel GTFS-RT)
+        continue-on-error: true
         run: |
-          sed -i "s/__BUILD__/${GITHUB_RUN_ID}/" site/sw.js
+          pip install --quiet gtfs-realtime-bindings
+          python3 scripts/fetch_alerts.py site/data/alerts.json
+
+      - name: Version du cache hors-ligne
+        run: |
+          sed -i "s/__BUILD__/${GITHUB_SHA::12}/" site/sw.js
           touch site/.nojekyll
 
-      - name: Publier sur la branche gh-pages
+      - name: Publier sur gh-pages
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -53,4 +69,4 @@ jobs:
           force_orphan: true
           user_name: "github-actions[bot]"
           user_email: "github-actions[bot]@users.noreply.github.com"
-          commit_message: "Mise à jour des horaires officiels"
+          commit_message: "Mise à jour automatique"

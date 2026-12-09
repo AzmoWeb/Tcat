@@ -63,6 +63,51 @@ function departureRow(d, now, showStop = false) {
     </div>`;
 }
 
+/** Regroupe les passages par ligne et direction : lecture plus rapide (« Ligne 3 → Ganne : 2 min, 17 min »). */
+export function groupDepartures(deps) {
+  const map = new Map();
+  for (const d of deps) {
+    const k = `${d.route.i}|${d.headsign}`;
+    if (!map.has(k)) map.set(k, { route: d.route, headsign: d.headsign, items: [] });
+    map.get(k).items.push(d);
+  }
+  return [...map.values()];
+}
+
+function groupRow(g, now, max = 3) {
+  const items = g.items.slice(0, max).map((d) => ({ d, est: S.rt.estimate(d, S.net) }));
+  const [first, ...rest] = items;
+  const shown = (x) => x.est?.time || x.d.time;
+  const delay = first.est && !first.est.skipped && Math.abs(first.est.delay) >= 60 ? Math.trunc(first.est.delay / 60) : 0;
+  return `
+    <div class="grp">
+      ${badge(g.route)}
+      <div class="grp-main">
+        <div class="dep-dir">${esc(g.headsign)}</div>
+        <div class="dep-status">${first.est?.skipped ? '<span class="sev2">Supprimé</span>' : first.est ? `${live(true)}<span class="${delay > 0 ? 'late' : delay < 0 ? 'early' : 'ontime'}">${delay > 0 ? `+${delay} min` : delay < 0 ? `${delay} min` : "À l'heure"}</span>` : theo}
+          ${rest.length ? `<span class="muted">puis ${rest.map((x) => `<b class="${x.est && !x.est.skipped ? 'is-live' : ''}">${x.est?.skipped ? '—' : fmtCountdown(shown(x), now)}</b>`).join(', ')}</span>` : ''}</div>
+      </div>
+      <div class="dep-time ${first.est && !first.est.skipped ? 'is-live' : ''}">
+        ${first.est?.skipped ? '' : `<strong>${fmtCountdown(shown(first), now)}</strong><span class="muted small">${fmtTime(shown(first))}</span>`}
+      </div>
+    </div>`;
+}
+
+export function lineGroups(routes) {
+  const scol = /^(2[1-9]|3[0-8])$/;
+  const main = /^(\d{1,2}|D\d|N|10\d)$/;
+  const extra = /^(\d[A-C]|CI|ZI|ZI TAD)$/;
+  const groups = [['Lignes principales', []], ['Lignes complémentaires', []], ['Lignes scolaires', []], ['Autres services', []]];
+  for (const r of routes) {
+    const b = r.badge;
+    if (scol.test(b)) groups[2][1].push(r);
+    else if (main.test(b)) groups[0][1].push(r);
+    else if (extra.test(b)) groups[1][1].push(r);
+    else groups[3][1].push(r);
+  }
+  return groups.filter(([, l]) => l.length);
+}
+
 const sectionTitle = (t, sub = '', right = '') => `<div class="section-title"><div><h2>${esc(t)}</h2>${sub ? `<p class="muted small">${esc(sub)}</p>` : ''}</div>${right}</div>`;
 
 function trafficCard() {
@@ -92,25 +137,34 @@ export function homeView() {
     const list = net.nearest(S.position.lat, S.position.lon, 4);
     nearby = list.length ? `<div class="card list">${list.map(({ place, distance: d }) => `
       <a class="list-row" href="#/arret/${encodeURIComponent(place.id)}">
-        <span class="grow"><strong>${esc(place.name)}</strong><span class="badges">${place.routeList.slice(0, 6).map((r) => badge(r, 'sm')).join('')}</span></span>
+        <span class="grow"><strong>${esc(place.name)}</strong><span class="badges">${place.routeList.slice(0, 6).map((r) => badge(r, 'sm')).join('')}</span>${nextLine(place, now)}</span>
         <span class="right"><strong class="num">${fmtDistance(d)}</strong><span class="muted small">${Math.ceil(walkSeconds(d) / 60)} min à pied</span></span>
       </a>`).join('')}</div>` : notice('Aucun arrêt TCAT à moins de 1,5 km.', 'pin');
   }
 
   return `
   <div class="page home">
-    <div class="home-head">
-      <div class="wordmark">${logo(34)}<span>TCAT</span></div>
-      <a class="icon-btn round" href="#/parametres" aria-label="Paramètres">${icon('gear', 20)}</a>
+    <div class="hero">
+      <div class="home-head">
+        <div class="wordmark">${logo(34)}<span>TCAT</span></div>
+        <a class="icon-btn round glass" href="#/parametres" aria-label="Paramètres">${icon('gear', 20)}</a>
+      </div>
+      <p class="greet">${greeting(now)}<br><span>${esc(fmtDayNow(now))} · <b class="num">${fmtTime(now)}</b></span></p>
+      <button class="searchbar" data-action="search">${icon('search', 20)}<span>Où souhaitez-vous aller ?</span><span class="go">${icon('chevron', 18)}</span></button>
+      <div class="hero-actions">
+        <a href="#/horaires">${icon('clock', 18)}<span>Horaires</span></a>
+        <a href="#/carte">${icon('map', 18)}<span>Carte</span></a>
+        <a href="#/perturbations">${icon('alert', 18)}<span>Trafic</span>${S.rt.active.length ? `<i>${S.rt.active.length}</i>` : ''}</a>
+        <a href="#/tarifs">${icon('card', 18)}<span>Tarifs</span></a>
+      </div>
     </div>
-    <a class="searchbar" href="#/trajets?focus=to">${icon('search', 20)}<span>Où souhaitez-vous aller ?</span><span class="go">${icon('chevron', 18)}</span></a>
     ${!isStandalone && isIOS ? `<div class="card install">${icon('share', 20)}<span>Installez TCAT : touchez <strong>Partager</strong> puis <strong>Sur l'écran d'accueil</strong>.</span></div>` : ''}
     ${trafficCard()}
     ${sectionTitle('Prochains départs', favStops.length ? 'Vos arrêts favoris' : "À l'arrêt le plus proche")}
     ${depPlaces.length ? depPlaces.map((p) => {
-      const deps = net.departures(p, new Date(now - 60e3), { limit: 3 });
+      const groups = groupDepartures(net.departures(p, new Date(now - 60e3), { limit: 40 })).slice(0, 4);
       return `<a class="card" href="#/arret/${encodeURIComponent(p.id)}"><div class="card-head"><strong>${icon('pin', 18)} ${esc(p.name)}</strong>${chevron}</div>
-        ${deps.length ? deps.map((d) => departureRow(d, now)).join('') : '<p class="muted">Aucun passage prévu dans les 4 prochaines heures.</p>'}</a>`;
+        ${groups.length ? groups.map((g) => groupRow(g, now, 3)).join('') : '<p class="muted">Aucun passage prévu dans les 4 prochaines heures.</p>'}</a>`;
     }).join('') : notice('Ajoutez un arrêt en favori ou activez la localisation pour voir ici vos prochains départs.', 'star')}
     ${sectionTitle('À proximité')}
     ${nearby}
@@ -118,15 +172,21 @@ export function homeView() {
       const n = S.rt.forRoute(r.id).length;
       return `<a class="fav-line" href="#/ligne/${encodeURIComponent(r.id)}">${badge(r, 'lg')}<span class="small late">${n ? `${n} info${n > 1 ? 's' : ''}` : '&nbsp;'}</span></a>`;
     }).join('')}</div>` : ''}
-    ${sectionTitle('Accès rapide')}
-    <div class="grid2">
-      <a class="card tile" href="#/carte"><span class="tile-ic gold">${icon('map')}</span><strong>Carte du réseau</strong></a>
-      <a class="card tile" href="#/horaires"><span class="tile-ic blue">${icon('clock')}</span><strong>Horaires</strong></a>
-      <a class="card tile" href="#/perturbations"><span class="tile-ic warn">${icon('alert')}</span><strong>Perturbations</strong>${S.rt.active.length ? `<span class="count">${S.rt.active.length}</span>` : ''}</a>
-      <a class="card tile" href="#/tarifs"><span class="tile-ic ok">${icon('card')}</span><strong>Tarifs</strong></a>
-    </div>
     <p class="footnote">${net.validity.start ? `Horaires officiels valables du ${fmtKey(net.validity.start)} au ${fmtKey(net.validity.end)}. ` : ''}Données : TCAT / Troyes Champagne Métropole via transport.data.gouv.fr (ODbL).</p>
   </div>`;
+}
+
+function greeting(now) {
+  const h = +fmtTime(now).slice(0, 2);
+  return h < 5 ? 'Bonne nuit' : h < 18 ? 'Bonjour' : 'Bonsoir';
+}
+const fmtDayNow = (d) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(d);
+
+function nextLine(place, now) {
+  const d = S.net.departures(place, now, { limit: 1, windowSec: 2 * 3600 })[0];
+  if (!d) return '<span class="muted small">Pas de passage dans les 2 h</span>';
+  const est = S.rt.estimate(d, S.net);
+  return `<span class="small next">${badge(d.route, 'xs')} ${esc(d.headsign)} · <b class="${est && !est.skipped ? 'is-live' : ''}">${fmtCountdown(est?.time || d.time, now)}</b></span>`;
 }
 
 export function logo(size = 34) {
@@ -142,10 +202,14 @@ export function schedulesView(params) {
   if (mode === 'lignes') {
     const nq = normalize(q).trim();
     const routes = net.sortedRoutes.filter((r) => !nq || normalize(r.badge).startsWith(nq) || normalize(r.long).includes(nq));
-    body = `<p class="muted small pad">${routes.length} ligne${routes.length > 1 ? 's' : ''}</p><div class="card list">${routes.map((r) => {
+    const row = (r) => {
       const n = S.rt.forRoute(r.id).length;
       return `<a class="list-row" href="#/ligne/${encodeURIComponent(r.id)}" data-testid="line-${esc(r.badge)}">${badge(r)}<span class="grow"><strong>${esc(r.name)}</strong>${n ? `<span class="late small">${icon('alert', 14)} ${n} perturbation${n > 1 ? 's' : ''}</span>` : ''}</span>${chevron}</a>`;
-    }).join('') || '<p class="muted pad">Aucune ligne ne correspond.</p>'}</div>`;
+    };
+    body = routes.length ? lineGroups(routes).map(([title, list]) => `
+      <div class="section-title"><h2>${title}</h2><span class="muted small">${list.length}</span></div>
+      ${nq ? `<div class="card list">${list.map(row).join('')}</div>`
+        : `<div class="line-grid">${list.map((r) => `<a class="line-tile" href="#/ligne/${encodeURIComponent(r.id)}" data-testid="line-${esc(r.badge)}">${badge(r)}<span class="clamp2">${esc(r.name)}</span>${S.rt.forRoute(r.id).length ? `<i class="dot-alert" aria-label="Perturbation"></i>` : ''}</a>`).join('')}</div>`}`).join('') : notice('Aucune ligne ne correspond.', 'search');
   } else {
     const places = q ? net.searchPlaces(q) : [];
     body = !q ? notice("Saisissez le nom d'un arrêt.", 'search') : places.length ? `<div class="card list">${places.map((p) => `
@@ -276,7 +340,7 @@ export function stopDepartures(place, route) {
   const st = S.rt.status.trips;
   const status = st === 'available' ? `<p class="small muted">${live()} mis à jour à ${fmtTime(S.rt.updatedAt.trips)}</p>`
     : st === 'unknown' ? '' : notice('Temps réel indisponible : horaires théoriques affichés.', 'clock');
-  return `${status}${deps.length ? `<div class="card list deps">${deps.map((d) => departureRow(d, now, place.stops.length > 2)).join('')}</div>`
+  return `${status}${deps.length ? `<div class="card list deps">${groupDepartures(deps).map((g) => groupRow(g, now, 4)).join('')}</div>`
     : notice(net.hasService(dayKey(now)) ? 'Aucun passage prévu dans les 6 prochaines heures.' : "Aucune circulation prévue aujourd'hui selon les horaires officiels.", 'clock')}`;
 }
 
@@ -318,7 +382,7 @@ export function disruptionsView(params) {
   const all = upcoming ? S.rt.disruptions : S.rt.active;
   const list = all.filter((d) => !cat || d.category === cat);
   const st = S.rt.status.alerts;
-  const status = st === 'available' ? `<p class="small muted">${live()} mis à jour à ${fmtTime(S.rt.updatedAt.alerts)}</p>`
+  const status = st === 'available' ? `<p class="small muted">${live()} mis à jour à ${fmtTime(S.rt.updatedAt.alerts)}${S.rt.alertsSource === 'relay' ? ' · relevé du flux officiel toutes les 10 min' : ''}</p>`
     : st === 'stale' ? notice("Le flux officiel n'a pas été mis à jour récemment.", 'clock')
     : st === 'unavailable' ? notice('Informations trafic indisponibles pour le moment. Consultez tcat.fr.', 'wifiOff') : '<p class="muted small">Chargement…</p>';
   const counts = {};
