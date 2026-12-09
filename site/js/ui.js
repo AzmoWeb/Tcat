@@ -53,7 +53,8 @@ export function dateTimeSheet({ net, value = new Date(), withTime = true, title 
   const { el, close } = openSheet(`
     <div class="sheet-title"><strong>${esc(title)}</strong><button class="icon-btn" data-close aria-label="Fermer">${icon('close')}</button></div>
     <div class="quick-days" id="qd"></div>
-    <div class="cal">
+    <button class="cal-toggle" data-caltoggle aria-expanded="false">${icon('calendar', 18)}<span>Autre date</span></button>
+    <div class="cal hidden" id="cal">
       <div class="cal-head"><button class="icon-btn" data-nav="-1" aria-label="Mois précédent">${icon('back', 20)}</button><strong id="cal-title"></strong><button class="icon-btn" data-nav="1" aria-label="Mois suivant">${icon('chevron', 20)}</button></div>
       <div class="cal-grid wd">${WD.map((w) => `<span>${w}</span>`).join('')}</div>
       <div class="cal-grid" id="cal-days"></div>
@@ -62,10 +63,11 @@ export function dateTimeSheet({ net, value = new Date(), withTime = true, title 
     ${withTime ? `
     <div class="time-pick">
       <div class="wheels">
+        <div class="wheel-focus"></div>
         <div class="wheel" id="wh" aria-label="Heure">${Array.from({ length: 24 }, (_, i) => `<div>${String(i).padStart(2, '0')}</div>`).join('')}</div>
         <span class="colon">:</span>
         <div class="wheel" id="wm" aria-label="Minutes">${Array.from({ length: 12 }, (_, i) => `<div>${String(i * 5).padStart(2, '0')}</div>`).join('')}</div>
-        <div class="wheel-focus"></div>
+        <div class="wheel-fade top"></div><div class="wheel-fade bottom"></div>
       </div>
       <div class="time-quick">
         <button data-q="now">Maintenant</button><button data-q="15">+15 min</button><button data-q="60">+1 h</button>
@@ -82,7 +84,7 @@ export function dateTimeSheet({ net, value = new Date(), withTime = true, title 
 
   const drawQuick = () => {
     const days = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 21; i++) {
       const k = addDays(today, i);
       if (k > end) break;
       days.push(k);
@@ -123,6 +125,13 @@ export function dateTimeSheet({ net, value = new Date(), withTime = true, title 
       const { y, m } = keyParts(sel);
       view = { y, m };
       drawQuick(); drawCal(); summary();
+    }
+    const tog = e.target.closest('[data-caltoggle]');
+    if (tog) {
+      const cal = el.querySelector('#cal');
+      cal.classList.toggle('hidden');
+      tog.setAttribute('aria-expanded', String(!cal.classList.contains('hidden')));
+      tog.querySelector('span').textContent = cal.classList.contains('hidden') ? 'Autre date' : 'Masquer le calendrier';
     }
     const nav = e.target.closest('[data-nav]');
     if (nav && !nav.disabled) {
@@ -176,6 +185,7 @@ export function dateTimeSheet({ net, value = new Date(), withTime = true, title 
     bindWheel(wm, (i) => { minute = Math.max(0, Math.min(11, i)) * 5; });
     requestAnimationFrame(() => { setWheels(); mark(); });
   }
+  if (!withTime) { el.querySelector('#cal').classList.remove('hidden'); el.querySelector('[data-caltoggle]').remove(); }
   drawQuick(); drawCal(); summary();
 }
 

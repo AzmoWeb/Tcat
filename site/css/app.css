@@ -392,3 +392,46 @@ input.check:checked { background: var(--ink); border-color: var(--ink); }
 input.check:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-1px, -1px); }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- Carte v2 ---------- */
+.map-top { position: absolute; z-index: 700; top: calc(env(safe-area-inset-top) + 10px); left: 12px; right: 12px; display: flex; gap: 8px; pointer-events: none; }
+.map-top > * { pointer-events: auto; }
+.map-search { flex: 1; display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: var(--r); background: var(--surface); color: var(--ink-3); font-weight: 600; font-size: 15.5px; box-shadow: 0 1px 3px rgba(16,24,40,.2); }
+.map-search .ic { color: var(--ink); }
+.map-tool { width: 46px; height: 46px; border-radius: var(--r); background: var(--surface); display: grid; place-items: center; box-shadow: 0 1px 3px rgba(16,24,40,.2); color: var(--ink); }
+.map-side { position: absolute; z-index: 700; right: 12px; bottom: 96px; display: flex; flex-direction: column; gap: 8px; }
+.map-side .map-tool { color: var(--info); }
+.map-status { position: absolute; z-index: 700; left: 12px; top: calc(env(safe-area-inset-top) + 64px); padding: 6px 10px; border-radius: 8px; background: var(--surface); font-size: 13px; font-weight: 650; box-shadow: 0 1px 3px rgba(16,24,40,.18); }
+.map-dock { position: absolute; z-index: 700; left: 0; right: 0; bottom: 0; padding: 10px 0 12px; background: linear-gradient(to top, color-mix(in srgb, var(--ground) 92%, transparent) 60%, transparent); }
+.map-lines { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px 12px; align-items: center; }
+.map-lines::-webkit-scrollbar { display: none; }
+.dock-line { flex: none; padding: 4px; border-radius: 9px; background: var(--surface); box-shadow: 0 1px 3px rgba(16,24,40,.18); }
+.dock-line.on { box-shadow: 0 0 0 2.5px var(--ink); }
+.dock-all { flex: none; height: 36px; padding: 0 12px; border-radius: 9px; background: var(--surface); font-weight: 700; font-size: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.18); }
+.dock-all.on { background: var(--ink); color: var(--surface); }
+.sheet { z-index: 800; bottom: 0; padding-bottom: calc(16px + 0px); gap: 12px; max-height: 62%; }
+.sheet-row { display: flex; align-items: center; gap: 12px; }
+.sheet-name { font: 700 23px/1.05 var(--cond); }
+.sheet .list-row { padding: 10px 0; }
+.sheet .cnt { font: 700 24px/1 var(--cond); font-variant-numeric: tabular-nums; }
+.sheet-actions.three { grid-template-columns: 1fr 1fr 1fr; }
+.pole-mini { width: 6px; align-self: stretch; border-radius: 3px; background: var(--flag); }
+.leaflet-tooltip.tip { background: var(--surface); color: var(--ink); border: 0; border-radius: 5px; box-shadow: 0 1px 3px rgba(0,0,0,.25); font: 650 12.5px/1.2 var(--sans); padding: 3px 6px; }
+.leaflet-tooltip.tip::before { display: none; }
+.leaflet-tooltip.tip.term { font: 700 14px/1.1 var(--cond); padding: 4px 7px; }
+.leaflet-control-attribution { font-size: 10px; background: color-mix(in srgb, var(--surface) 75%, transparent) !important; color: var(--ink-3); margin-top: 62px !important; }
+.leaflet-control-attribution a { color: var(--ink-3); }
+.bus { width: 30px; height: 24px; font-size: 14px; }
+
+/* Correctifs feuille date/heure (Safari iOS) */
+.sheet-foot { position: static; padding: 4px 0 0; }
+.cal-toggle { display: flex; align-items: center; gap: 8px; align-self: flex-start; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--sunk); font-weight: 650; font-size: 14px; }
+.wheels { height: 132px; isolation: isolate; transform: translateZ(0); -webkit-transform: translateZ(0); }
+.wheel { height: 132px; padding: 44px 0; z-index: 1; -webkit-mask-image: none; mask-image: none; overscroll-behavior: contain; }
+.wheel-focus { top: 44px; z-index: 0; }
+.colon { z-index: 1; }
+.wheel-fade { position: absolute; left: 0; right: 0; height: 40px; z-index: 2; pointer-events: none; }
+.wheel-fade.top { top: 0; background: linear-gradient(var(--sunk), transparent); }
+.wheel-fade.bottom { bottom: 0; background: linear-gradient(transparent, var(--sunk)); }
+
+.sheet .btn.ghost, .modal-sheet .btn.ghost { background: var(--sunk); }

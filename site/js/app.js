@@ -99,6 +99,7 @@ if (store.get('geoGranted', false)) locate();
 // ---------- Trajets ----------
 function prepareJourney(params) {
   const j = S.journey;
+  if (!j.from && S.position) j.from = { name: 'Ma position', ...S.position };
   if (params.get('vers')) {
     const p = S.net.placeById.get(params.get('vers'));
     if (p) { j.to = { name: p.name, lat: p.lat, lon: p.lon }; j.results = null; }
@@ -279,6 +280,8 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'map-filter': window.__mapFilter?.(); break;
+    case 'map-search': window.__mapSearch?.(); break;
+    case 'map-clear': window.__mapClear?.(); break;
     case 'map-locate':
       if (S.position) showMe(true); else { store.set('geoGranted', true); locate(() => showMe(true)); }
       break;
