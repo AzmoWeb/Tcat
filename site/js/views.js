@@ -5,6 +5,7 @@ import {
   lineColors, dayKey, addDays, dayKind, DAY_KIND_LABEL, holidayName, normalize, walkSeconds, store, distance,
 } from './util.js';
 import { CATEGORIES, SEVERITY } from './rt.js';
+import { labelFor } from './ui.js';
 
 // ---------- État partagé ----------
 export const S = {
@@ -309,7 +310,7 @@ export function stopView(id, params) {
         <a class="chip ${day === today ? 'on' : ''}" href="${q({ jour: null })}">Aujourd'hui</a>
         ${kinds.map(([k, d]) => `<a class="chip ${day === d && day !== today ? 'on' : ''}" href="${q({ jour: d })}">${DAY_KIND_LABEL[k]}</a>`).join('')}
       </div>
-      <div class="day-row"><input type="date" id="tt-date" value="${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}" aria-label="Date"><span class="pill ${kind === 'holiday' ? 'warn' : 'blue'}">${holidayName(day) ? `Férié · ${esc(holidayName(day))}` : DAY_KIND_LABEL[kind]}</span></div>
+      <div class="day-row"><button class="when-btn sm" data-action="pick-day" data-day="${day}">${icon('calendar', 18)}<strong>${esc(labelFor(day))}</strong><span class="chev">${icon('chevron', 16)}</span></button><span class="pill ${kind === 'holiday' ? 'warn' : 'blue'}">${holidayName(day) ? `Férié · ${esc(holidayName(day))}` : DAY_KIND_LABEL[kind]}</span></div>
       <p class="muted small">${esc(fmtKeyLong(day))}</p>
       ${out ? notice('Cette date est hors de la période couverte par les horaires officiels publiés.', 'calendar') : ''}
       ${table}
@@ -396,7 +397,7 @@ export function disruptionsView(params) {
       <a class="chip ${!cat ? 'on' : ''}" href="${link({ cat: null })}">Toutes <b>${all.length}</b></a>
       ${Object.entries(CATEGORIES).filter(([k]) => counts[k]).map(([k, v]) => `<a class="chip ${cat === k ? 'on' : ''}" href="${link({ cat: k })}">${v} <b>${counts[k]}</b></a>`).join('')}
     </div>
-    <label class="switch-row"><span>Inclure les perturbations à venir</span><input type="checkbox" role="switch" data-action="toggle-upcoming" ${upcoming ? 'checked' : ''}></label>
+    <label class="switch-row"><span>Inclure les perturbations à venir</span><input type="checkbox" class="switch" role="switch" data-action="toggle-upcoming" ${upcoming ? 'checked' : ''}></label>
     ${st === 'available' && !list.length ? `<div class="card ok-card">${icon('check')} Aucune perturbation signalée par TCAT.</div>` : list.length ? `<div class="card list">${list.map(disruptionRow).join('')}</div>` : ''}
     <a class="btn ghost" href="${CONFIG.links.traffic}" target="_blank" rel="noopener">Info trafic sur tcat.fr</a>
     <p class="footnote">Source : flux officiel d'alertes GTFS-RT du réseau TCAT (transport.data.gouv.fr).</p>
@@ -478,11 +479,15 @@ export function comparatorView(params) {
   <div class="page">
     ${header('Comparateur')}
     <div class="card form">
-      <label class="range"><span>Déplacements par mois <strong id="cmp-n" class="num">${trips}</strong></span>
-        <input type="range" id="cmp-trips" min="0" max="120" step="1" value="${trips}"></label>
-      <p class="muted small">Un déplacement = une validation (1 heure de voyage, correspondances comprises). Aller-retour quotidien en semaine ≈ 44 par mois.</p>
-      <label class="select"><span>Âge</span><select id="cmp-age">${m.ageGroups.map((a, i) => `<option value="${i}" ${i === age ? 'selected' : ''}>${esc(a)}</option>`).join('')}</select></label>
-      <label class="select"><span>Situation</span><select id="cmp-sit">${m.situations.map((s) => `<option value="${s.id}" ${s.id === sit ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></label>
+      <div class="range"><span>Déplacements par mois</span>
+        <div class="stepper"><button data-step="-1" aria-label="Moins">−</button><strong id="cmp-n" class="num">${trips}</strong><button data-step="1" aria-label="Plus">+</button></div>
+        <input type="range" id="cmp-trips" min="0" max="120" step="1" value="${trips}" style="--p:${(trips / 120) * 100}%" aria-label="Déplacements par mois"></div>
+      <div class="presets">${[[10, 'Occasionnel'], [22, '1 trajet / jour'], [44, 'Aller-retour quotidien'], [60, 'Plus de 2 / jour']].map(([n, l]) => `<button data-preset="${n}" class="${n === trips ? 'on' : ''}">${l}</button>`).join('')}</div>
+      <p class="muted small">Un déplacement = une validation (1 heure de voyage, correspondances comprises).</p>
+      <p class="label">Âge</p>
+      <div class="segmented" id="cmp-age">${m.ageGroups.map((a, i) => `<button data-age="${i}" class="${i === age ? 'on' : ''}">${esc(a)}</button>`).join('')}</div>
+      <p class="label">Situation du foyer</p>
+      <div class="choices compact" id="cmp-sit">${m.situations.map((x) => `<button class="choice ${x.id === sit ? 'on' : ''}" data-sit="${x.id}"><span>${esc(x.label)}</span>${x.id === sit ? icon('check', 18) : ''}</button>`).join('')}</div>
     </div>
     ${sectionTitle('Coût mensuel estimé')}
     <div class="card list" id="cmp-results">${comparatorResults(trips, age, sit)}</div>
@@ -496,14 +501,33 @@ function comparatorResults(trips, age, sit) {
     <span class="right"><strong class="num">${euro(o.cost)}</strong><span class="muted small">/ mois</span></span></div>`).join('');
 }
 
-export function mountComparator() {
-  const n = document.getElementById('cmp-trips'), a = document.getElementById('cmp-age'), s = document.getElementById('cmp-sit');
+export function mountComparator(params) {
+  const n = document.getElementById('cmp-trips');
+  let age = +(params.get('age') ?? 1), sit = params.get('sit') || 'taxable';
   const update = () => {
     document.getElementById('cmp-n').textContent = n.value;
-    document.getElementById('cmp-results').innerHTML = comparatorResults(+n.value, +a.value, s.value);
-    history.replaceState(null, '', `#/comparateur?n=${n.value}&age=${a.value}&sit=${s.value}`);
+    n.style.setProperty('--p', `${(n.value / 120) * 100}%`);
+    document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', +b.dataset.preset === +n.value));
+    document.querySelectorAll('[data-age]').forEach((b) => b.classList.toggle('on', +b.dataset.age === age));
+    document.querySelectorAll('[data-sit]').forEach((b) => {
+      const on = b.dataset.sit === sit;
+      b.classList.toggle('on', on);
+      b.innerHTML = `<span>${b.querySelector('span').textContent}</span>${on ? icon('check', 18) : ''}`;
+    });
+    document.getElementById('cmp-results').innerHTML = comparatorResults(+n.value, age, sit);
+    history.replaceState(null, '', `#/comparateur?n=${n.value}&age=${age}&sit=${sit}`);
   };
-  [n, a, s].forEach((el) => el?.addEventListener('input', update));
+  n?.addEventListener('input', update);
+  document.querySelector('.page')?.addEventListener('click', (e) => {
+    const st = e.target.closest('[data-step]'), pr = e.target.closest('[data-preset]');
+    const a = e.target.closest('[data-age]'), si = e.target.closest('[data-sit]');
+    if (st) n.value = Math.max(0, Math.min(120, +n.value + +st.dataset.step));
+    else if (pr) n.value = pr.dataset.preset;
+    else if (a) age = +a.dataset.age;
+    else if (si) sit = si.dataset.sit;
+    else return;
+    update();
+  });
 }
 
 // ---------- Favoris ----------
@@ -565,7 +589,7 @@ export function journeyView() {
     <div class="segmented">
       ${[['now', 'Maintenant'], ['depart', 'Partir à'], ['arrive', 'Arriver à']].map(([k, v]) => `<button data-action="mode" data-mode="${k}" class="${j.mode === k ? 'on' : ''}">${v}</button>`).join('')}
     </div>
-    ${j.mode !== 'now' ? `<input type="datetime-local" id="j-when" class="datetime" value="${local}" aria-label="Date et heure">` : ''}
+    ${j.mode !== 'now' ? `<button class="when-btn" data-action="pick-when">${icon('calendar', 20)}<span class="grow"><span class="muted small">${j.mode === 'arrive' ? 'Arriver au plus tard' : 'Partir à partir de'}</span><strong>${esc(labelFor(dayKey(w), fmtTime(w)))}</strong></span><span class="chev">${icon('chevron', 18)}</span></button>` : ''}
     <button class="btn primary" data-action="search-journey" ${j.from && j.to && !j.busy ? '' : 'disabled'}>Rechercher un itinéraire</button>
     ${results}
   </div>`;

@@ -6,6 +6,7 @@ import { Planner } from './planner.js';
 import { esc, icon, store, distance, dayKey } from './util.js';
 import * as V from './views.js';
 import { mapView, mountMap, mountJourneyMap, showMe } from './map.js';
+import { dateTimeSheet, confirmSheet, promptSheet } from './ui.js';
 
 const { S, fav } = V;
 const view = document.getElementById('view');
@@ -51,7 +52,7 @@ function render({ keepScroll = false } = {}) {
     case 'perturbations': html = V.disruptionsView(params); break;
     case 'perturbation': html = V.disruptionView(p1); break;
     case 'tarifs': html = V.faresView(); break;
-    case 'comparateur': html = V.comparatorView(params); mount = V.mountComparator; break;
+    case 'comparateur': html = V.comparatorView(params); mount = () => V.mountComparator(params); break;
     case 'parametres': html = V.settingsView(); break;
     case 'a-propos': html = V.aboutView(); break;
     case 'confidentialite': html = V.privacyView(); break;
@@ -247,8 +248,19 @@ document.addEventListener('click', (e) => {
     case 'locate': store.set('geoGranted', true); locate(); break;
     case 'theme': store.set('theme', el.dataset.theme); applyTheme(); render({ keepScroll: true }); break;
     case 'clear-favs':
-      if (confirm('Supprimer tous les favoris ?')) { ['favLines', 'favStops', 'favTrips'].forEach((k) => store.set(k, [])); render({ keepScroll: true }); }
+      confirmSheet({ title: 'Supprimer tous les favoris ?', text: 'Lignes, arrêts et trajets enregistrés sur ce téléphone seront effacés.', ok: 'Supprimer', danger: true,
+        onOk: () => { ['favLines', 'favStops', 'favTrips'].forEach((k) => store.set(k, [])); render({ keepScroll: true }); } });
       break;
+    case 'pick-when':
+      dateTimeSheet({ net: S.net, value: j.when || new Date(), title: j.mode === 'arrive' ? "Heure d'arrivée" : 'Heure de départ',
+        onDone: (d) => { j.when = d; j.results = null; render({ keepScroll: true }); if (j.from && j.to) searchJourney(); } });
+      break;
+    case 'pick-day': {
+      const k = el.dataset.day;
+      dateTimeSheet({ net: S.net, withTime: false, title: 'Jour', value: new Date(+new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6), 11))),
+        onDone: (_, key) => { const { params } = parse(); params.set('jour', key); location.hash = `${location.hash.split('?')[0]}?${params}`; } });
+      break;
+    }
     case 'reload': location.reload(); break;
     case 'toggle-upcoming': {
       const { params } = parse();
@@ -262,8 +274,8 @@ document.addEventListener('click', (e) => {
     case 'mode': j.mode = el.dataset.mode; if (j.mode !== 'now' && !j.when) j.when = new Date(); render({ keepScroll: true }); break;
     case 'search-journey': searchJourney(); break;
     case 'save-trip': {
-      const label = prompt('Nom du trajet', `${j.from.name} → ${j.to.name}`);
-      if (label !== null) { fav.addTrip({ label: label.trim() || `${j.from.name} → ${j.to.name}`, from: j.from, to: j.to }); el.textContent = 'Enregistré ✓'; }
+      promptSheet({ title: 'Enregistrer ce trajet', value: `${j.from.name} → ${j.to.name}`, placeholder: 'Ex. Maison → Travail',
+        onOk: (label) => { fav.addTrip({ label: label || `${j.from.name} → ${j.to.name}`, from: j.from, to: j.to }); el.textContent = 'Enregistré ✓'; } });
       break;
     }
     case 'map-filter': window.__mapFilter?.(); break;

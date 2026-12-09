@@ -111,9 +111,9 @@ export function mountMap(params) {
     sheet.classList.remove('hidden');
     sheet.innerHTML = `
       <div class="sheet-head"><strong>Lignes affichées</strong><button class="icon-btn" data-action="close-sheet" aria-label="Fermer">${icon('close')}</button></div>
-      <label class="switch-row"><span>Bus en circulation (temps réel)</span><input type="checkbox" id="veh-toggle" ${showVehicles ? 'checked' : ''}></label>
+      <label class="switch-row"><span>Bus en circulation (temps réel)</span><input type="checkbox" class="switch" role="switch" id="veh-toggle" ${showVehicles ? 'checked' : ''}></label>
       <div class="row-btns"><button class="btn ghost sm" id="all-lines">Toutes</button><button class="btn ghost sm" id="no-lines">Aucune</button></div>
-      <div class="list">${net.sortedRoutes.map((r) => `<label class="list-row"><input type="checkbox" data-route="${esc(r.id)}" ${!visible || visible.has(r.id) ? 'checked' : ''}>${badge(r, 'sm')}<span class="grow small">${esc(r.name)}</span></label>`).join('')}</div>`;
+      <div class="list">${net.sortedRoutes.map((r) => `<label class="list-row"><input type="checkbox" class="check" data-route="${esc(r.id)}" ${!visible || visible.has(r.id) ? 'checked' : ''}>${badge(r, 'sm')}<span class="grow small">${esc(r.name)}</span></label>`).join('')}</div>`;
     const save = () => { store.set('mapLines', visible ? [...visible] : null); drawLines(); drawStops(); };
     sheet.querySelector('#veh-toggle').onchange = (e) => { showVehicles = e.target.checked; store.set('mapVehicles', showVehicles); drawVehicles(); };
     sheet.querySelector('#all-lines').onclick = () => { visible = null; sheet.querySelectorAll('[data-route]').forEach((c) => { c.checked = true; }); save(); };

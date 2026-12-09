@@ -2,7 +2,7 @@
 const VERSION = 'tcat-__BUILD__';
 const SHELL = [
   './', 'index.html', 'css/app.css', 'manifest.webmanifest', 'fares.json',
-  'js/app.js', 'js/config.js', 'js/util.js', 'js/data.js', 'js/rt.js', 'js/planner.js', 'js/views.js', 'js/map.js',
+  'js/app.js', 'js/config.js', 'js/util.js', 'js/data.js', 'js/rt.js', 'js/planner.js', 'js/views.js', 'js/map.js', 'js/ui.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
   'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
