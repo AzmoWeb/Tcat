@@ -1,7 +1,7 @@
 // Écrans de l'application (rendu HTML + interactions).
 import { CONFIG } from './config.js';
 import {
-  esc, icon, fmtTime, fmtCountdown, fmtDistance, fmtDuration, fmtDateTime, fmtKey, fmtKeyLong, euro,
+  esc, icon, fmtTime, fmtCountdown, fmtDistance, fmtDuration, fmtDateTime, fmtKey, fmtKeyLong, fmtShort, euro,
   lineColors, dayKey, addDays, dayKind, DAY_KIND_LABEL, holidayName, normalize, walkSeconds, store, distance,
 } from './util.js';
 import { CATEGORIES, SEVERITY } from './rt.js';
@@ -143,37 +143,48 @@ export function homeView() {
       </a>`).join('')}</div>` : notice('Aucun arrêt TCAT à moins de 1,5 km.', 'pin');
   }
 
+  const board = (p, kicker) => {
+    const groups = groupDepartures(net.departures(p, new Date(now - 60e3), { limit: 40 })).slice(0, 5);
+    const dist = S.position ? distance(S.position.lat, S.position.lon, p.lat, p.lon) : null;
+    return `<section class="board" aria-label="Départs à ${esc(p.name)}">
+      <a class="plate" href="#/arret/${encodeURIComponent(p.id)}"><span class="pole"></span>
+        <span class="name"><span class="kicker">${esc(kicker)}${dist != null ? ` à ${fmtDistance(dist)}, ${Math.ceil(walkSeconds(dist) / 60)} min à pied` : ''}</span><h2>${esc(p.name)}</h2>
+        <span class="badges">${p.routeList.slice(0, 9).map((r) => badge(r, 'sm')).join('')}</span></span>
+        <span class="open chev">${icon('chevron', 22)}</span></a>
+      ${groups.length ? groups.map((g) => groupRow(g, now, 3)).join('') : '<p class="board-empty">Aucun passage prévu dans les 4 prochaines heures.</p>'}
+    </section>`;
+  };
+  const others = S.position ? net.nearest(S.position.lat, S.position.lon, 5).filter((x) => !depPlaces.includes(x.place)).slice(0, 4) : [];
+  const news = S.news?.items?.slice(0, 3) || [];
+
   return `
   <div class="page home">
-    <div class="hero">
-      <div class="home-head">
-        <div class="wordmark">${logo(34)}<span>TCAT</span></div>
-        <a class="icon-btn round glass" href="#/parametres" aria-label="Paramètres">${icon('gear', 20)}</a>
-      </div>
-      <p class="greet">${greeting(now)}<br><span>${esc(fmtDayNow(now))} · <b class="num">${fmtTime(now)}</b></span></p>
-      <button class="searchbar" data-action="search">${icon('search', 20)}<span>Où souhaitez-vous aller ?</span><span class="go">${icon('chevron', 18)}</span></button>
-      <div class="hero-actions">
-        <a href="#/horaires">${icon('clock', 18)}<span>Horaires</span></a>
-        <a href="#/carte">${icon('map', 18)}<span>Carte</span></a>
-        <a href="#/perturbations">${icon('alert', 18)}<span>Trafic</span>${S.rt.active.length ? `<i>${S.rt.active.length}</i>` : ''}</a>
-        <a href="#/tarifs">${icon('card', 18)}<span>Tarifs</span></a>
-      </div>
+    <div class="masthead">
+      <div class="wordmark">${logo(30)}<span>TCAT</span></div>
+      <a class="icon-btn" href="#/parametres" aria-label="Paramètres">${icon('gear', 22)}</a>
     </div>
-    ${!isStandalone && isIOS ? `<div class="card install">${icon('share', 20)}<span>Installez TCAT : touchez <strong>Partager</strong> puis <strong>Sur l'écran d'accueil</strong>.</span></div>` : ''}
+    <button class="searchbar" data-action="search">${icon('search', 20)}<span>Où souhaitez-vous aller ?</span></button>
+    ${!isStandalone && isIOS ? `<div class="card install">${icon('share', 20)}<span>Pour l'installer : bouton <strong>Partager</strong> de Safari, puis <strong>Sur l'écran d'accueil</strong>.</span></div>` : ''}
     ${trafficCard()}
-    ${sectionTitle('Prochains départs', favStops.length ? 'Vos arrêts favoris' : "À l'arrêt le plus proche")}
-    ${depPlaces.length ? depPlaces.map((p) => {
-      const groups = groupDepartures(net.departures(p, new Date(now - 60e3), { limit: 40 })).slice(0, 4);
-      return `<a class="card" href="#/arret/${encodeURIComponent(p.id)}"><div class="card-head"><strong>${icon('pin', 18)} ${esc(p.name)}</strong>${chevron}</div>
-        ${groups.length ? groups.map((g) => groupRow(g, now, 3)).join('') : '<p class="muted">Aucun passage prévu dans les 4 prochaines heures.</p>'}</a>`;
-    }).join('') : notice('Ajoutez un arrêt en favori ou activez la localisation pour voir ici vos prochains départs.', 'star')}
-    ${sectionTitle('À proximité')}
-    ${nearby}
+    ${depPlaces.length ? depPlaces.map((p) => board(p, favStops.includes(p) ? 'Arrêt favori' : 'Arrêt le plus proche')).join('')
+      : S.geoError === 'denied' ? notice('Localisation refusée. Autorisez-la dans Réglages, Safari, Localisation, ou ajoutez un arrêt en favori.', 'pin')
+      : `<button class="card row-card" data-action="locate"><span class="tile-ic gold">${icon('locate')}</span><span class="grow"><strong>Afficher les départs près de moi</strong><span class="muted small">Votre position reste sur ce téléphone.</span></span>${chevron}</button>`}
+    ${others.length ? `${sectionTitle('Autres arrêts proches')}<div class="card list">${others.map(({ place, distance: d }) => `
+      <a class="list-row" href="#/arret/${encodeURIComponent(place.id)}">
+        <span class="grow"><strong>${esc(place.name)}</strong>${nextLine(place, now)}</span>
+        <span class="right"><strong class="num">${fmtDistance(d)}</strong><span class="muted small">${Math.ceil(walkSeconds(d) / 60)} min</span></span>
+      </a>`).join('')}</div>` : ''}
     ${favLines.length ? `${sectionTitle('Lignes favorites')}<div class="hscroll">${favLines.map((r) => {
       const n = S.rt.forRoute(r.id).length;
       return `<a class="fav-line" href="#/ligne/${encodeURIComponent(r.id)}">${badge(r, 'lg')}<span class="small late">${n ? `${n} info${n > 1 ? 's' : ''}` : '&nbsp;'}</span></a>`;
     }).join('')}</div>` : ''}
-    <p class="footnote">${net.validity.start ? `Horaires officiels valables du ${fmtKey(net.validity.start)} au ${fmtKey(net.validity.end)}. ` : ''}Données : TCAT / Troyes Champagne Métropole via transport.data.gouv.fr (ODbL).</p>
+    ${news.length ? `${sectionTitle('Actualités TCAT', '', `<a class="link-btn" href="${CONFIG.links.news}" target="_blank" rel="noopener">tcat.fr</a>`)}
+      <div class="card list">${news.map((n) => `<a class="news-row" href="${esc(n.link)}" target="_blank" rel="noopener"><time>${esc(fmtShort(new Date(n.date)))}</time><strong>${esc(n.title)}</strong></a>`).join('')}</div>` : ''}
+    <div class="card list">
+      <a class="list-row" href="#/tarifs"><span class="tile-ic">${icon('card', 20)}</span><span class="grow"><strong>Tarifs et titres</strong><span class="muted small">Grille officielle et comparateur</span></span>${chevron}</a>
+      <a class="list-row" href="#/carte"><span class="tile-ic">${icon('map', 20)}</span><span class="grow"><strong>Plan du réseau</strong><span class="muted small">${net.sortedRoutes.length} lignes, bus en direct</span></span>${chevron}</a>
+    </div>
+    <p class="footnote">${net.validity.start ? `Horaires officiels valables du ${fmtKey(net.validity.start)} au ${fmtKey(net.validity.end)}. ` : ''}Données TCAT / Troyes Champagne Métropole, transport.data.gouv.fr (licence ODbL). Application indépendante.</p>
   </div>`;
 }
 
@@ -190,8 +201,8 @@ function nextLine(place, now) {
   return `<span class="small next">${badge(d.route, 'xs')} ${esc(d.headsign)} · <b class="${est && !est.skipped ? 'is-live' : ''}">${fmtCountdown(est?.time || d.time, now)}</b></span>`;
 }
 
-export function logo(size = 34) {
-  return `<svg width="${size}" height="${size}" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="66" fill="#0E1A2B"/><path d="M62 78H178M120 78V152" stroke="#fff" stroke-width="30" stroke-linecap="round"/><circle cx="120" cy="190" r="20" fill="#E9AE3C"/></svg>`;
+export function logo(size = 30) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="10" fill="#FFC20E"/><path d="M14 19h36M32 19v31" stroke="#18202B" stroke-width="8"/><rect x="14" y="50" width="36" height="4" fill="#18202B"/></svg>`;
 }
 
 // ---------- Horaires ----------
@@ -399,7 +410,11 @@ export function disruptionsView(params) {
     </div>
     <label class="switch-row"><span>Inclure les perturbations à venir</span><input type="checkbox" class="switch" role="switch" data-action="toggle-upcoming" ${upcoming ? 'checked' : ''}></label>
     ${st === 'available' && !list.length ? `<div class="card ok-card">${icon('check')} Aucune perturbation signalée par TCAT.</div>` : list.length ? `<div class="card list">${list.map(disruptionRow).join('')}</div>` : ''}
-    <a class="btn ghost" href="${CONFIG.links.traffic}" target="_blank" rel="noopener">Info trafic sur tcat.fr</a>
+    <div class="card list">
+      <a class="list-row" href="${CONFIG.links.perturbations}" target="_blank" rel="noopener"><span class="grow"><strong>Courses perturbées</strong><span class="muted small">Détail officiel sur services.tcat.fr</span></span>${chevron}</a>
+      <a class="list-row" href="${CONFIG.links.traffic}" target="_blank" rel="noopener"><span class="grow"><strong>Info trafic</strong><span class="muted small">tcat.fr</span></span>${chevron}</a>
+    </div>
+    ${S.news?.items?.length ? `${sectionTitle('Actualités TCAT')}<div class="card list">${S.news.items.slice(0, 6).map((n) => `<a class="news-row" href="${esc(n.link)}" target="_blank" rel="noopener"><time>${esc(fmtShort(new Date(n.date)))}</time><strong>${esc(n.title)}</strong></a>`).join('')}</div>` : ''}
     <p class="footnote">Source : flux officiel d'alertes GTFS-RT du réseau TCAT (transport.data.gouv.fr).</p>
   </div>`;
 }

@@ -55,6 +55,11 @@ jobs:
           pip install --quiet gtfs-realtime-bindings
           python3 scripts/fetch_alerts.py site/data/alerts.json
 
+      - name: Actualités officielles tcat.fr
+        continue-on-error: true
+        run: |
+          python3 scripts/fetch_news.py site/data/news.json || { [ -f previous/data/news.json ] && cp previous/data/news.json site/data/news.json; }
+
       - name: Version du cache hors-ligne
         run: |
           sed -i "s/__BUILD__/${GITHUB_SHA::12}/" site/sw.js

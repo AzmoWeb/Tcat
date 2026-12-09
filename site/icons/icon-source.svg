@@ -1,22 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1B2C44"/>
-      <stop offset="1" stop-color="#0A1220"/>
-    </linearGradient>
-    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#F6C766"/>
-      <stop offset="1" stop-color="#DE9F2A"/>
-    </linearGradient>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <!-- tracés de lignes en fond, discrets -->
-  <path d="M-40 760 C 220 700, 330 860, 560 800 S 900 640, 1080 700" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="34" fill="none" stroke-linecap="round"/>
-  <path d="M-40 880 C 260 820, 420 960, 700 900 S 980 820, 1080 850" stroke="#FFFFFF" stroke-opacity="0.04" stroke-width="34" fill="none" stroke-linecap="round"/>
-  <!-- T formé par une ligne de bus -->
-  <path d="M262 290 H762" stroke="#FFFFFF" stroke-width="128" stroke-linecap="round" fill="none"/>
-  <path d="M512 290 V600" stroke="#FFFFFF" stroke-width="128" stroke-linecap="round" fill="none"/>
-  <!-- arrêt champagne -->
-  <circle cx="512" cy="762" r="84" fill="url(#gold)"/>
-  <circle cx="512" cy="762" r="34" fill="#0E1A2B"/>
+  <rect width="1024" height="1024" fill="#FFC20E"/>
+  <path d="M232 300H792M512 300V770" stroke="#18202B" stroke-width="124" fill="none"/>
+  <rect x="232" y="770" width="560" height="62" fill="#18202B"/>
 </svg>

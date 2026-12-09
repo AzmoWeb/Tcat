@@ -5,6 +5,8 @@ export const CONFIG = {
   faresUrl: 'fares.json',
   // Copie des alertes officielles relevée par GitHub Actions (utilisée si le flux direct est bloqué).
   alertsRelayUrl: 'data/alerts.json',
+  // Actualités officielles de tcat.fr (titres et liens), relevées par GitHub Actions.
+  newsUrl: 'data/news.json',
 
   // Flux temps réel officiels (GTFS-RT, transport.data.gouv.fr).
   // Si le navigateur les bloque (CORS), renseignez `realtimeProxy` (voir README) ; sinon le temps réel est indiqué indisponible.
@@ -28,6 +30,8 @@ export const CONFIG = {
 
   links: {
     official: 'https://www.tcat.fr',
+    news: 'https://tcat.fr/actualites/',
+    perturbations: 'https://services.tcat.fr/perturbations/',
     fares: 'https://tcat.fr/titres-et-tarifs/la-gamme-tarifaire/',
     traffic: 'https://tcat.fr/se-deplacer/le-reseau-tcat/infos-trafic/',
     contact: 'https://tcat.fr/contact/',

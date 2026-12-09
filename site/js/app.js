@@ -18,7 +18,7 @@ function applyTheme() {
   if (t === 'auto') delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = t;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#0A0D12' : '#F4F1EC');
+  document.querySelector('meta[name="theme-color"]').setAttribute('content', dark ? '#101318' : '#E9ECEF');
 }
 applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
@@ -299,6 +299,8 @@ async function boot() {
     ]);
     S.net = net;
     S.fares = fares;
+    fetch(`${CONFIG.newsUrl}?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null))
+      .then((n) => { if (n?.items?.length) { S.news = n; if (parse().parts[0] === '') render({ keepScroll: true }); } }).catch(() => {});
   } catch (e) {
     view.innerHTML = `<div class="splash">${V.logo(64)}<h2>Horaires indisponibles</h2><p class="muted center">Les horaires officiels n'ont pas pu être chargés (${esc(e.message)}). Vérifiez votre connexion. Aucune donnée n'est affichée tant que les horaires officiels ne sont pas chargés.</p><button class="btn primary" onclick="location.reload()">Réessayer</button></div>`;
     return;
