@@ -1,5 +1,6 @@
-# Télécharge chaque nuit le GTFS officiel TCAT, prépare les données et publie le site sur GitHub Pages.
-# Gratuit sur un dépôt public. Si le téléchargement ou la conversion échoue, le site en ligne reste inchangé.
+# Télécharge chaque nuit le GTFS officiel TCAT, prépare les données et publie le site
+# sur la branche gh-pages (GitHub Pages). Gratuit sur un dépôt public.
+# Si le téléchargement ou la conversion échoue, le site en ligne reste inchangé.
 name: Publier TCAT
 
 on:
@@ -10,16 +11,14 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
   cancel-in-progress: true
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,20 +40,17 @@ jobs:
           ls -la site/data
 
       - name: Version du site (mise à jour du cache hors-ligne)
-        run: sed -i "s/__BUILD__/${GITHUB_RUN_ID}/" site/sw.js
+        run: |
+          sed -i "s/__BUILD__/${GITHUB_RUN_ID}/" site/sw.js
+          touch site/.nojekyll
 
-      - uses: actions/configure-pages@v5
-
-      - uses: actions/upload-pages-artifact@v3
+      - name: Publier sur la branche gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: site
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
+          force_orphan: true
+          user_name: "github-actions[bot]"
+          user_email: "github-actions[bot]@users.noreply.github.com"
+          commit_message: "Mise à jour des horaires officiels"
