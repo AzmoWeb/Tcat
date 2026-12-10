@@ -6,6 +6,7 @@ import {
 } from './util.js';
 import { CATEGORIES, SEVERITY } from './rt.js';
 import { labelFor } from './ui.js';
+import { quaisSection, quaiLabel, quaiName } from './guide.js';
 
 // ---------- État partagé ----------
 export const S = {
@@ -75,7 +76,12 @@ export function groupDepartures(deps) {
   return [...map.values()];
 }
 
-function groupRow(g, now, max = 3) {
+function groupRow(g, now, max = 3, link = false) {
+  if (link) {
+    const st = g.items[0].stop;
+    const multi = S.net.places[st.place].stops.length > 1;
+    return `<a class="grp-link" href="#/guide/${encodeURIComponent(st.id)}?ligne=${encodeURIComponent(g.route.id)}" aria-label="Rejoindre le quai">${groupRow(g, now, max)}${multi ? `<span class="quai-hint">${icon('pin', 14)} ${esc(quaiName(st.i))} · Me guider</span>` : ''}</a>`;
+  }
   const items = g.items.slice(0, max).map((d) => ({ d, est: S.rt.estimate(d, S.net) }));
   const [first, ...rest] = items;
   const shown = (x) => x.est?.time || x.d.time;
@@ -359,6 +365,7 @@ export function stopView(id, params) {
   if (tab === 'passages') {
     const last = net.lastDepartures(place, new Date()).filter((d) => !route || d.route.i === route.i);
     body = `<div id="live-deps">${stopDepartures(place, route)}</div>
+      ${quaisSection(place)}
       ${sectionTitle('Derniers départs du jour')}
       ${last.length ? `<div class="card list">${last.map((d) => `<div class="list-row">${badge(d.route, 'sm')}<span class="grow">${esc(d.headsign)}</span><strong class="num cond">${fmtTime(d.time)}</strong></div>`).join('')}</div>`
         : notice('Plus aucun départ aujourd\'hui à cet arrêt.', 'clock')}`;
@@ -426,7 +433,7 @@ export function stopDepartures(place, route) {
   const st = S.rt.status.trips;
   const status = st === 'available' ? `<p class="small muted">${live()} mis à jour à ${fmtTime(S.rt.updatedAt.trips)}</p>`
     : st === 'unknown' ? '' : notice('Temps réel indisponible : horaires théoriques affichés.', 'clock');
-  return `${status}${deps.length ? `<div class="card list deps">${groupDepartures(deps).map((g) => groupRow(g, now, 4)).join('')}</div>`
+  return `${status}${deps.length ? `<div class="card list deps">${groupDepartures(deps).map((g) => groupRow(g, now, 4, true)).join('')}</div>`
     : notice(net.hasService(dayKey(now)) ? 'Aucun passage prévu dans les 6 prochaines heures.' : "Aucune circulation prévue aujourd'hui selon les horaires officiels.", 'clock')}`;
 }
 
@@ -699,6 +706,7 @@ export function journeyDetailView(index) {
           <div class="grow">
             <p><strong class="num">${fmtTime(l.dep)}</strong> ${esc(l.from.name)}</p>
             <p>Ligne ${esc(l.route.badge)} → ${esc(l.headsign)}</p>
+            <a class="board-hint" href="#/guide/${encodeURIComponent(S.net.stops[l.stops[0]].id)}?ligne=${encodeURIComponent(l.route.id)}">${icon('pin', 16)}<span>Montez ${quaiName(l.stops[0]) === 'Arrêt' ? `à l'arrêt <b>${esc(l.from.name)}</b>` : `au <b>${esc(quaiName(l.stops[0]))}</b> de ${esc(l.from.name)}`}, direction ${esc(l.headsign)}</span><span class="guide-link">Me guider</span></a>
             <details><summary class="muted small">${l.stops.length - 1} arrêt${l.stops.length > 2 ? 's' : ''} · ${fmtDuration((l.arr - l.dep) / 1000)}</summary>
               ${l.stops.slice(1, -1).map((s) => `<p class="muted small">${esc(S.net.stops[s].name)}</p>`).join('')}</details>
             <p><strong class="num">${fmtTime(l.arr)}</strong> Descendre à ${esc(l.to.name)}</p>

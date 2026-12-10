@@ -492,3 +492,34 @@ input.check:checked::after { content: ""; width: 6px; height: 11px; border: soli
 .tabbar a svg { width: 40px; height: 30px; padding: 3px 8px; border-radius: 15px; }
 .tabbar a.on svg { background: var(--flag); stroke: var(--flag-ink); }
 .tabbar a.on { color: var(--ink); }
+
+/* ---------- Quais et guidage ---------- */
+.quai-map { height: 190px; background: var(--sunk); border-bottom: 1px solid var(--rule); }
+.quai .grow strong { font-size: 15.5px; }
+.quai-letter { width: 32px; height: 32px; border-radius: 50%; background: var(--flag); color: var(--flag-ink); display: grid; place-items: center; font: 800 17px/1 var(--cond); flex: none; }
+.guide-link { display: inline-flex; align-items: center; gap: 4px; color: var(--info); font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+.quai-wrap { background: none; border: 0; }
+.quai-pin { width: 26px; height: 26px; border-radius: 50% 50% 50% 4px; transform: rotate(-45deg); background: var(--flag); border: 2.5px solid #18202B; display: grid; place-items: center; box-shadow: 0 2px 5px rgba(0,0,0,.3); font: 800 13px/1 var(--cond); color: #18202B; }
+.quai-pin:not(:empty) { transform: none; border-radius: 50%; }
+.quai-pin.big { width: 34px; height: 34px; background: var(--c, var(--flag)); border-color: #fff; }
+.grp-link { display: block; }
+.grp-link .grp { border-top: 0; padding-bottom: 4px; }
+.deps .grp-link { border-top: 1px solid var(--rule); }
+.deps .grp-link:first-child { border-top: 0; }
+.quai-hint { display: flex; align-items: center; gap: 5px; padding: 0 16px 11px 58px; font-size: 13px; font-weight: 650; color: var(--info); }
+.board-hint { display: flex; align-items: center; gap: 8px; margin: 6px 0; padding: 9px 11px; border-radius: 10px; background: var(--sunk); font-size: 14px; }
+.board-hint span:nth-child(2) { flex: 1; }
+.guide-card { display: flex; align-items: center; gap: 18px; background: var(--surface); border-radius: var(--r-lg); padding: 18px; }
+.compass { position: relative; width: 120px; height: 120px; flex: none; }
+.compass-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--rule); transition: transform .3s ease-out; }
+.compass-ring span { position: absolute; top: 4px; left: 50%; transform: translateX(-50%); font: 800 14px/1 var(--cond); color: var(--bad); }
+.compass-arrow { position: absolute; inset: 14px; fill: var(--ink); transition: transform .3s ease-out; }
+.compass.live .compass-arrow { fill: var(--live); }
+.guide-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.guide-info .kicker { font-size: 13px; font-weight: 600; color: var(--ink-3); }
+.guide-info h2 { font: 700 24px/1.05 var(--cond); }
+.guide-dist { font-size: 15px; color: var(--ink-2); }
+.guide-dist b { font: 700 26px/1 var(--cond); color: var(--ink); }
+.guide-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.guide-actions .btn { font-size: 14px; }
+.guide-actions .btn[disabled] { opacity: 1; color: var(--live); }

@@ -6,6 +6,7 @@ import { Planner } from './planner.js';
 import { esc, icon, store, distance, dayKey } from './util.js';
 import * as V from './views.js';
 import { mapView, mountMap, mountJourneyMap, showMe } from './map.js';
+import { guideView, mountGuide, mountQuaiMap } from './guide.js';
 import { dateTimeSheet, confirmSheet, promptSheet, share, toast } from './ui.js';
 
 const { S, fav } = V;
@@ -24,7 +25,7 @@ applyTheme();
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
 // ---------- Routeur ----------
-const TABS = { '': 'home', horaires: 'schedules', ligne: 'schedules', arret: 'schedules', carte: 'map', trajets: 'journey', itineraire: 'journey', favoris: 'favorites' };
+const TABS = { '': 'home', horaires: 'schedules', ligne: 'schedules', arret: 'schedules', guide: 'schedules', carte: 'map', trajets: 'journey', itineraire: 'journey', favoris: 'favorites' };
 
 function parse() {
   const [path, query = ''] = location.hash.replace(/^#\/?/, '').split('?');
@@ -44,7 +45,8 @@ function render({ keepScroll = false } = {}) {
     case '': html = V.homeView(); break;
     case 'horaires': html = V.schedulesView(params); mount = () => V.mountSchedules(params); break;
     case 'ligne': html = V.lineView(p1, params); break;
-    case 'arret': html = V.stopView(p1, params); mount = () => V.mountStop(params); break;
+    case 'arret': html = V.stopView(p1, params); mount = () => { V.mountStop(params); const pl = S.net.placeById.get(p1); if (pl) cleanup = mountQuaiMap(pl); }; break;
+    case 'guide': html = guideView(p1, params) || V.missing(); mount = () => { cleanup = mountGuide(p1); }; if (!S.position) { store.set('geoGranted', true); locate(() => render({ keepScroll: true })); } break;
     case 'carte': html = mapView(); mount = () => { cleanup = mountMap(params); }; break;
     case 'trajets': prepareJourney(params); html = V.journeyView(); mount = mountJourney; break;
     case 'itineraire': html = V.journeyDetailView(p1); mount = () => { cleanup = mountJourneyMap(p1); }; break;
@@ -88,7 +90,7 @@ function locate(onDone) {
     const first = !S.position;
     S.position = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     S.geoError = null;
-    if (first) { onDone?.(); if (parse().parts[0] === '' || parse().parts[0] === 'parametres') render({ keepScroll: true }); }
+    if (first) { onDone?.(); if (['', 'parametres', 'arret'].includes(parse().parts[0])) render({ keepScroll: true }); }
   }, (err) => {
     S.geoError = err.code === 1 ? 'denied' : 'error';
     render({ keepScroll: true });
@@ -324,6 +326,7 @@ document.addEventListener('click', (e) => {
         hash: `#/trajets?a=${fmt(b, b.name)}${a.name !== 'Ma position' ? `&de=${fmt(a, a.name)}` : ''}` });
       break;
     }
+    case 'compass': window.__enableCompass?.(); break;
     case 'map-filter': window.__mapFilter?.(); break;
     case 'map-search': window.__mapSearch?.(); break;
     case 'map-clear': window.__mapClear?.(); break;

@@ -139,6 +139,22 @@ export class Network {
     return out.sort((a, b) => a.time - b.time);
   }
 
+  /** Lignes et directions qui partent d'un quai (arrêt physique). */
+  stopDirections(stopIndex) {
+    this._dirCache ??= new Map();
+    if (!this._dirCache.has(stopIndex)) {
+      const seen = new Map();
+      for (const [, pi] of this.events[stopIndex]) {
+        const p = this.patterns[pi];
+        const k = `${p.r}|${p.h}`;
+        if (!seen.has(k)) seen.set(k, { route: this.routes[p.r], headsign: p.h });
+      }
+      const list = [...seen.values()].sort((a, b) => a.route.badge.localeCompare(b.route.badge, 'fr', { numeric: true }) || a.headsign.localeCompare(b.headsign, 'fr'));
+      this._dirCache.set(stopIndex, list);
+    }
+    return this._dirCache.get(stopIndex);
+  }
+
   /** Derniers départs du jour de service en cours, par ligne et direction (après `from`). */
   lastDepartures(place, from) {
     const key = dayKey(new Date(from.getTime() - 4 * 3600e3)); // la nuit, on reste sur la journée de service de la veille
