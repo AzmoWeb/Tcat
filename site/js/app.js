@@ -68,7 +68,35 @@ function render({ keepScroll = false } = {}) {
   window.scrollTo(0, keepScroll ? y : 0);
 }
 
-window.addEventListener('hashchange', () => render());
+// ---------- Transitions entre écrans (comme une app native) ----------
+// Avancer : la page arrive de la droite ; revenir : elle repart vers la droite ; changer d'onglet : fondu.
+const ROOTS = new Set(['', 'horaires', 'carte', 'trajets', 'favoris']);
+const navStack = [location.hash || '#/'];
+function navDirection(hash) {
+  const base = (h) => h.replace(/^#\/?/, '').split('?')[0];
+  const to = base(hash), from = base(navStack[navStack.length - 1] || '');
+  if (navStack.length > 1 && navStack[navStack.length - 2] === hash) { navStack.pop(); return 'back'; }
+  if (to.split('/')[0] === from.split('/')[0] && to === from) { navStack[navStack.length - 1] = hash; return 'none'; }
+  if (ROOTS.has(to) && (ROOTS.has(from) || !from)) { navStack.length = 0; navStack.push(hash); return 'tab'; }
+  navStack.push(hash);
+  return 'forward';
+}
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function transition(dir, update) {
+  if (dir === 'none' || reduceMotion.matches) { update(); return; }
+  document.documentElement.dataset.nav = dir;
+  if (document.startViewTransition) {
+    const t = document.startViewTransition(update);
+    t.finished.finally(() => { delete document.documentElement.dataset.nav; });
+  } else {
+    update();
+    view.classList.remove('enter-forward', 'enter-back', 'enter-tab');
+    void view.offsetWidth;
+    view.classList.add(`enter-${dir}`);
+    setTimeout(() => { view.classList.remove(`enter-${dir}`); delete document.documentElement.dataset.nav; }, 400);
+  }
+}
+window.addEventListener('hashchange', () => transition(navDirection(location.hash || '#/'), () => render()));
 
 // Rafraîchissement des écrans « en direct » (sans perdre la position de défilement).
 function refreshLive() {

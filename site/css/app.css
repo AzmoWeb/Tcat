@@ -523,3 +523,25 @@ input.check:checked::after { content: ""; width: 6px; height: 11px; border: soli
 .guide-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .guide-actions .btn { font-size: 14px; }
 .guide-actions .btn[disabled] { opacity: 1; color: var(--live); }
+
+/* ---------- Transitions entre écrans ---------- */
+.tabbar { view-transition-name: tabbar; }
+.offline { view-transition-name: offline; }
+::view-transition-group(tabbar) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .32s; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+:root[data-nav="forward"]::view-transition-old(root) { animation-name: vt-out-left; }
+:root[data-nav="forward"]::view-transition-new(root) { animation-name: vt-in-right; }
+:root[data-nav="back"]::view-transition-old(root) { animation-name: vt-out-right; z-index: 2; }
+:root[data-nav="back"]::view-transition-new(root) { animation-name: vt-in-left; }
+:root[data-nav="tab"]::view-transition-old(root) { animation: vt-fade-out .16s ease-out both; }
+:root[data-nav="tab"]::view-transition-new(root) { animation: vt-fade-in .22s ease-out both; }
+@keyframes vt-in-right { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes vt-out-left { to { transform: translateX(-28%); filter: brightness(.92); } }
+@keyframes vt-in-left { from { transform: translateX(-28%); filter: brightness(.92); } to { transform: none; } }
+@keyframes vt-out-right { to { transform: translateX(100%); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* Repli pour les navigateurs sans View Transitions */
+#view.enter-forward { animation: vt-in-right .32s cubic-bezier(.2, .8, .2, 1); }
+#view.enter-back { animation: vt-in-left .32s cubic-bezier(.2, .8, .2, 1); }
+#view.enter-tab { animation: vt-fade-in .22s ease-out; }
