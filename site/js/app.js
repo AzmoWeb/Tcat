@@ -368,8 +368,55 @@ window.addEventListener('online', net);
 window.addEventListener('offline', net);
 net();
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- Mise à jour automatique ----------
+// 1) Application : le service worker vérifie s'il existe une nouvelle version (au retour dans l'app et toutes les 30 min).
+//    Quand elle est installée, la page se recharge d'elle-même, sans interrompre une saisie en cours.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  // Première prise de contrôle (installation initiale) : pas de rechargement ; ensuite chaque changement = nouvelle version.
+  let controlled = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const busy = () => document.querySelector('.modal, .picker, input:focus, textarea:focus');
+  const reloadWhenIdle = () => {
+    if (reloading) return;
+    if (busy()) { setTimeout(reloadWhenIdle, 2000); return; }
+    reloading = true;
+    try { sessionStorage.setItem('tcat.updated', '1'); } catch { /* ignore */ }
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (controlled) reloadWhenIdle(); else controlled = true; });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    setInterval(check, 30 * 60e3);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }).catch(() => {});
 }
+try {
+  if (sessionStorage.getItem('tcat.updated')) {
+    sessionStorage.removeItem('tcat.updated');
+    setTimeout(() => toast('TCAT a été mis à jour'), 1200);
+  }
+} catch { /* ignore */ }
+
+// 2) Horaires : au retour dans l'app (et toutes les heures), on recharge les données si une nouvelle version a été publiée.
+let lastDataCheck = Date.now();
+async function refreshNetworkIfNew() {
+  if (!S.net || Date.now() - lastDataCheck < 20 * 60e3) return;
+  lastDataCheck = Date.now();
+  try {
+    const fresh = await loadNetwork(CONFIG.networkUrl);
+    if (fresh.generatedAt !== S.net.generatedAt) {
+      S.net = fresh;
+      S.planner = null;
+      setTimeout(() => { S.planner = new Planner(S.net); }, 50);
+      if (!busy2()) render({ keepScroll: true });
+    }
+  } catch { /* hors-ligne : on garde la version en cache */ }
+  fetch(`${CONFIG.newsUrl}?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((n) => { if (n?.items?.length) S.news = n; }).catch(() => {});
+}
+const busy2 = () => document.querySelector('.modal, .picker, input:focus') || parse().parts[0] === 'carte' || parse().parts[0] === 'guide';
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') { refreshNetworkIfNew(); S.rt?.refresh(); }
+});
+setInterval(refreshNetworkIfNew, 60 * 60e3);
 
 boot();
