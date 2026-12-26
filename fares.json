@@ -1,0 +1,78 @@
+{
+  "source": "https://tcat.fr/titres-et-tarifs/la-gamme-tarifaire/",
+  "retrievedOn": "2026-12-07",
+  "notice": "Tarifs relevés sur le site officiel TCAT. En cas de différence, seule la grille officielle TCAT fait foi.",
+  "sections": [
+    {
+      "id": "tickets",
+      "title": "Tickets",
+      "subtitle": "Voyages illimités pendant 1 heure après validation, correspondances et allers-retours sur la même ligne compris.",
+      "items": [
+        { "id": "1v", "name": "1 voyage", "price": 1.35, "validity": "1 heure après validation", "conditions": null },
+        { "id": "3v", "name": "3 voyages", "price": 3.90, "validity": "1 heure par voyage", "conditions": null },
+        { "id": "10v", "name": "10 voyages", "price": 11.50, "validity": "1 heure par voyage", "conditions": "Rechargeable sur la carte BUSSÉO." },
+        { "id": "24h", "name": "24 heures", "price": 4.20, "validity": "24 heures après validation", "conditions": "Titre nominatif, voyages illimités." },
+        { "id": "depannage", "name": "Ticket dépannage", "price": 2.00, "validity": "1 voyage", "conditions": "Vendu uniquement à bord, en espèces (billets de 20 € maximum)." },
+        { "id": "multi", "name": "Multi (groupes)", "price": 0.75, "priceIsMinimum": true, "validity": "9h–11h30 et 14h30–16h30 ; 9h–18h pendant les vacances scolaires", "conditions": "Groupes constitués d'au moins 10 personnes. Prix « à partir de »." }
+      ]
+    },
+    {
+      "id": "subscriptions",
+      "title": "Abonnements tout public",
+      "subtitle": "Réseau urbain. Activation à la première validation, voyages illimités. Les tarifs réduits nécessitent un justificatif au Point de vente TCAT.",
+      "matrix": {
+        "ageGroups": ["4–25 ans", "26–64 ans", "65 ans et +"],
+        "situations": [
+          { "id": "taxable", "label": "Foyer imposable" },
+          { "id": "nonTaxable", "label": "Foyer non imposable ou éligible CSS" },
+          { "id": "rsa", "label": "Bénéficiaire du RSA" }
+        ],
+        "durations": [
+          {
+            "id": "30d", "label": "30 jours consécutifs", "months": 1,
+            "prices": { "taxable": [21.00, 42.00, 21.00], "nonTaxable": [10.50, 21.00, 10.50], "rsa": [5.25, 10.50, 5.25] }
+          },
+          {
+            "id": "12m", "label": "12 mois consécutifs", "months": 12,
+            "prices": { "taxable": [210.00, 420.00, 210.00], "nonTaxable": [105.00, 210.00, 105.00], "rsa": [52.50, 105.00, 52.50] }
+          }
+        ]
+      },
+      "notes": [
+        "« Non imposable » : impôt net avant crédit d'impôt égal à 0 €.",
+        "Paiement en 10 fois possible pour un total d'au moins 100 € (abonnements 12 mois et/ou Basic Scolaire achetés ensemble) : frais de 3,50 €, premier versement et frais payés à l'achat, puis 9 prélèvements le 15 de chaque mois.",
+        "Justificatifs pour les tarifs réduits : carte BUSSÉO à votre nom, justificatif de domicile de moins de 3 mois, justificatif de situation (dernier avis d'imposition et livret de famille, ou attestation CAF/CMSA pour le RSA)."
+      ]
+    },
+    {
+      "id": "school",
+      "title": "Scolaires",
+      "subtitle": "2 voyages par jour, du lundi au samedi, hors vacances scolaires.",
+      "items": [
+        { "id": "under4", "name": "Moins de 4 ans", "price": 0, "validity": "—", "conditions": "Gratuit sans titre, sauf sur les lignes scolaires 21 à 38 et en sortie de groupe." },
+        { "id": "ecolier", "name": "Écolier (maternelle au CM2)", "price": 0, "validity": "1 année scolaire", "conditions": "Carte BUSSÉO, justificatif de domicile de moins de 3 mois, certificat de scolarité à partir de 12 ans." },
+        { "id": "collegien", "name": "Collégien / Lycéen (6e à terminale)", "price": 86.00, "validity": "1 année scolaire", "conditions": "Carte BUSSÉO, justificatif de domicile de moins de 3 mois, certificat de scolarité à partir de 17 ans." }
+      ]
+    },
+    {
+      "id": "disability",
+      "title": "Abonnements invalidité (taux ≥ 50 %)",
+      "subtitle": "Carte BUSSÉO, justificatif d'invalidité (taux et durée) ou attestation CPAM de moins de 2 mois (catégories 2 et 3), justificatif de domicile de moins de 3 mois.",
+      "items": [
+        { "id": "inv30", "name": "30 jours consécutifs", "price": 10.50, "validity": "30 jours", "conditions": null },
+        { "id": "inv12", "name": "12 mois consécutifs", "price": 105.00, "validity": "12 mois", "conditions": null }
+      ]
+    },
+    {
+      "id": "tpmr",
+      "title": "Service TPMR (invalidité ≥ 80 %)",
+      "subtitle": "Copie de la carte d'invalidité ou notification MDPH, pièce d'identité, formulaire TPMR complété, justificatif de domicile de moins de 3 mois.",
+      "items": [
+        { "id": "tpmr1", "name": "1 voyage", "price": 3.90, "validity": "1 voyage", "conditions": "Acheté auprès du conducteur." },
+        { "id": "tpmr10", "name": "10 voyages", "price": 22.00, "validity": "10 voyages", "conditions": "Acheté auprès du conducteur." },
+        { "id": "tpmr2j", "name": "Abonnement 2 voyages / jour", "price": 44.00, "validity": "Selon formule", "conditions": "Acheté via le service TPMR." },
+        { "id": "tpmr4j", "name": "Abonnement 4 voyages / jour", "price": 88.00, "validity": "Selon formule", "conditions": "Acheté via le service TPMR." }
+      ]
+    }
+  ]
+}
